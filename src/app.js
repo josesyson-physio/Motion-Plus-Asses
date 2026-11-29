@@ -994,6 +994,7 @@ function setLogo(file) {
 }
 
 /* ---------- PDF ---------- */
+/*SCAN*/
 function pdfSafe(s) { return String(s ?? "").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/₂/g, "2").replace(/✦/g, "").replace(/[^\x00-\xFF–—‘’“”•…]/g, ""); }
 async function makePdf({ pid, aids, report, title }) {
   if (!window.jspdf) await need("jspdf").catch(() => {});
@@ -1040,148 +1041,10 @@ async function makePdf({ pid, aids, report, title }) {
     const t = pdfSafe(label.toUpperCase()), w = spacedW(t, 0.25) + 5; doc.setFillColor(...bg); doc.roundedRect(x, yy - 3.4, w, 5, 2.5, 2.5, "F");
     doc.setTextColor(...fg); spaced(t, x + 2.5, yy, 0.25); return w; };
 
-  // ---------- Body scan page ----------
-  // A dark, scan-style first page: the body with the affected areas lit up, a ring for every scored test, an overall
-  // function index and a then-vs-now comparison. Each ring is the share of the best possible score (higher is better,
-  // so for pain and disability scales the ring is flipped). Tests without a fixed maximum (timed tests) show their value
-  // in a dashed ring coloured by their result band, never as a made-up percentage.
-  const scanPage = () => {
-    const latest = {}; for (const a of list) latest[a.tid] = a;
-    const share = (t, r) => r.val == null || !r.max ? null : Math.max(0, Math.min(1, t.hb === false ? 1 - r.val / r.max : r.val / r.max));
-    const items = Object.values(latest).map(a => { const t = getTpl(a); if (!t || t.hb === undefined) return null;
-      const r = runScore(t, a.values, p); if (r.val == null) return null;
-      const c = compare(t, a, p), q = c && c.prev ? runScore(t, c.prev.values, p) : null;
-      return { t, a, r, c, pct: share(t, r), prev: q ? share(t, q) : null }; }).filter(Boolean);
-    if (!items.length) return false;
-    const NI = [10, 11, 14], PANEL = [20, 21, 25], CY = [86, 214, 232], CREAM = [236, 232, 222], DIM = [140, 138, 132], GL = [232, 196, 106];
-    const ST = { good: [52, 211, 153], warn: [251, 176, 59], bad: [248, 92, 80], neutral: GL }, RANK = { bad: 3, warn: 2, good: 1, neutral: 0 };
-    const op = (o, fn) => { doc.saveGraphicsState(); try { doc.setGState(new doc.GState({ opacity: o, "stroke-opacity": o })); } catch (e) {} fn(); doc.restoreGraphicsState(); };
-    const arc = (cx, cy, r, a0, a1, lw, col, dash) => { doc.setDrawColor(...col); doc.setLineWidth(lw); doc.setLineCap(dash ? "butt" : "round");
-      const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (dash ? 0.16 : 0.07))); let px = cx + r * Math.cos(a0), py = cy + r * Math.sin(a0);
-      for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x2 = cx + r * Math.cos(a), y2 = cy + r * Math.sin(a); if (!dash || i % 2) doc.line(px, py, x2, y2); px = x2; py = y2; }
-      doc.setLineCap("butt"); };
-    const TOP = -Math.PI / 2, FULL = 2 * Math.PI;
-    const ring = (cx, cy, r, lw, it, big) => { const col = ST[it.r.band[1]] || GL;
-      arc(cx, cy, r, 0, FULL, lw, [40, 42, 48]);
-      if (it.pct == null) arc(cx, cy, r, 0, FULL, lw * 0.7, col, true);
-      else { if (it.prev != null) op(0.45, () => arc(cx, cy, r - lw * 1.3, TOP, TOP + FULL * Math.max(0.005, it.prev), lw * 0.45, DIM)); arc(cx, cy, r, TOP, TOP + FULL * Math.max(0.005, it.pct), lw, col); }
-      const lbl = it.pct == null ? pdfSafe(String(it.r.val) + (it.t.unit && it.t.unit.length < 4 ? it.t.unit.replace(/^\//, "/") : "")) : Math.round(it.pct * 100) + "%";
-      font("h"); doc.setFontSize(big ? 22 : lbl.length > 5 ? 6.4 : 8); doc.setTextColor(...CREAM); doc.text(lbl, cx, cy + (big ? 2.8 : 1.1), { align: "center" }); };
-
-    // Page and header
-    doc.setFillColor(...NI); doc.rect(0, 0, W, 280, "F");
-    op(0.06, () => { doc.setDrawColor(...CY); doc.setLineWidth(0.1); for (let gx = 0; gx <= W; gx += 6) doc.line(gx, 0, gx, 280); for (let gy = 0; gy <= 280; gy += 6) doc.line(0, gy, W, gy); });
-    try { const lw = 52; doc.addImage(MP_LOCK_DARK, "PNG", M, 12, lw, lw / MP_LOCK_AR); } catch (e) {}
-    font("b"); doc.setFontSize(7.2); doc.setTextColor(...GL); spaced("BODY SCAN  ·  " + title.toUpperCase(), W - M, 15.5, 0.9, true);
-    font("r"); doc.setFontSize(8.4); doc.setTextColor(...CREAM); doc.text(fmt(today()), W - M, 21, { align: "right" });
-    const sub = [s.clinic, s.branch].filter(Boolean).join("  ·  "); if (sub) { doc.setFontSize(7.2); doc.setTextColor(...DIM); doc.text(doc.splitTextToSize(pdfSafe(sub), 80)[0], W - M, 26, { align: "right" }); }
-    doc.setFillColor(...GOLD); doc.rect(M, 31, CW, 0.5, "F");
-    const cellD = (lbl, val, x, w) => { font("b"); doc.setFontSize(5.8); doc.setTextColor(...DIM); spaced(lbl.toUpperCase(), x, 38.5, 0.5);
-      font("h"); doc.setFontSize(9.2); doc.setTextColor(...CREAM); doc.text(doc.splitTextToSize(pdfSafe(val || "-"), w)[0], x, 44); };
-    cellD("Patient", p.code, M, 32); cellD("Age / sex", `${p.age || "-"} yrs · ${p.sex || "-"}`, M + 36, 28); cellD("Diagnosis", p.dx || "Not recorded", M + 68, CW - 68);
-
-    // Which body areas the results point to
-    const RG = { head: [0, 9, "Head and brain"], throat: [0, 21, "Throat and voice"], neck: [0, 20.5, "Neck"], shoulder: [20, 30, "Shoulder"], upper: [0, 40, "Upper back"], low: [0, 64, "Lower back"], elbow: [23.5, 56, "Elbow"], hand: [28, 86, "Wrist and hand"], hip: [12.5, 79, "Hip"], knee: [8.5, 116, "Knee"], ankle: [7, 144, "Ankle and foot"] };
-    const SIDED = new Set(["shoulder", "elbow", "hand", "hip", "knee", "ankle"]);
-    const KW = [[/knee|patell|menisc|\bacl\b|\bpcl\b/i, "knee"], [/\bhip\b|femur|acetab/i, "hip"], [/ankle|foot|heel|achilles|plantar|\btoe/i, "ankle"], [/shoulder|rotator|frozen|cuff/i, "shoulder"], [/elbow|epicond/i, "elbow"], [/wrist|hand|finger|carpal|thumb/i, "hand"], [/neck|cervical/i, "neck"], [/lumbar|low(er)? back|sciatica|\bdisc\b|\blbp\b|spondyl/i, "low"], [/thoracic|kyphos|scolio|upper back/i, "upper"], [/stroke|\bcva\b|parkinson|brain|head injur|cogniti|dementia|\btbi\b|cerebral|concuss|multiple sclerosis/i, "head"]];
-    const TR = { odi: ["low"], ndi: ["neck"], qdash: ["shoulder", "elbow", "hand"], hand: ["hand"], fmue: ["shoulder", "hand"], lefs: ["knee", "ankle"], berg: ["knee", "ankle"], tinetti: ["knee", "ankle"], freach: ["ankle"], sls: ["ankle"], tug: ["hip", "knee"], sts5: ["hip", "knee"], mwt6: ["hip", "knee"], mwt10: ["hip", "knee"], gait: ["hip", "knee", "ankle"], posture: ["neck", "upper"], moca: ["head"], gcs: ["head"], phq9: ["head"], gad7: ["head"], commscreen: ["head"], intellig: ["head"], sensproc: ["head"], devscreen: ["head"], grbas: ["throat"], fois: ["throat"], eat10: ["throat"] };
-    const hemi = (p.dx || "").match(/\b(right|left)[- ](?:sided )?hemi/i), dxR = KW.filter(([re]) => re.test(p.dx || "")).map(k => k[1]), side = hemi ? hemi[1][0].toUpperCase() : /\bright\b/i.test(p.dx || "") && !/\bleft\b/i.test(p.dx || "") ? "R" : /\bleft\b/i.test(p.dx || "") && !/\bright\b/i.test(p.dx || "") ? "L" : "";
-    const hit = {};
-    const mark = (k, it) => { if (!RG[k]) return; const h = hit[k] || (hit[k] = { k, lv: "neutral", tests: [] }); if (it) { h.tests.push(it); if (RANK[it.r.band[1]] > RANK[h.lv]) h.lv = it.r.band[1]; } };
-    for (const it of items) { let ks = TR[it.t.id]; if (!ks) ks = it.t.custom ? KW.filter(([re]) => re.test(it.t.name)).map(k => k[1]) : []; if (!ks.length) ks = dxR; ks.forEach(k => mark(k, it)); }
-    dxR.forEach(k => mark(k));
-    if (hemi) for (const k of ["shoulder", "hand", "knee"]) if (!dxR.includes(k)) { dxR.push(k); mark(k); }
-    const regions = Object.values(hit).sort((a, b) => (dxR.includes(b.k) - dxR.includes(a.k)) || RANK[b.lv] - RANK[a.lv]).slice(0, 5).sort((a, b) => RG[a.k][1] - RG[b.k][1]);
-
-    // Body panel with the figure
-    const bx = M, by = 52, bw = 88, bh = 158, cx = bx + bw / 2, fy = by + 8, sc = 0.92;
-    doc.setFillColor(...PANEL); doc.roundedRect(bx, by, bw, bh, 3, 3, "F");
-    doc.setDrawColor(...CY); doc.setLineWidth(0.4); for (const [qx, qy, dx, dy] of [[bx + 3, by + 3, 1, 1], [bx + bw - 3, by + 3, -1, 1], [bx + 3, by + bh - 3, 1, -1], [bx + bw - 3, by + bh - 3, -1, -1]]) { doc.line(qx, qy, qx + 6 * dx, qy); doc.line(qx, qy, qx, qy + 6 * dy); }
-    const X = dx => cx + dx * sc, Y = dy => fy + dy * sc;
-    const half = [[4, 16], [5, 23], [19, 26], [24, 31], [26.5, 57], [30, 83], [29.5, 92], [25.5, 91], [24, 83], [20.5, 58], [17, 38], [14, 61], [17, 76], [16, 100], [12.5, 117], [12.8, 128], [9.5, 145], [13, 151], [3.2, 151], [3.8, 145], [3.8, 117], [2.6, 100], [0, 82]];
-    const outline = [...half, ...half.slice(0, -1).reverse().map(([x2, y2]) => [-x2, y2])];
-    const poly = (pts, style) => { const d = pts.slice(1).map((q, i) => [(q[0] - pts[i][0]) * sc, (q[1] - pts[i][1]) * sc]); doc.lines(d, X(pts[0][0]), Y(pts[0][1]), [1, 1], style, true); };
-    op(0.55, () => { doc.setFillColor(18, 52, 62); poly(outline, "F"); doc.circle(X(0), Y(8.5), 8 * sc, "F"); });
-    doc.setDrawColor(...CY); doc.setLineWidth(0.35); poly(outline, "S"); doc.circle(X(0), Y(8.5), 8 * sc, "S");
-    op(0.35, () => { doc.setDrawColor(...CY); doc.setLineWidth(0.2);
-      for (let v = 24; v <= 80; v += 3.2) doc.line(X(-0.7), Y(v), X(0.7), Y(v));
-      doc.line(X(-17), Y(27), X(-2), Y(26)); doc.line(X(17), Y(27), X(2), Y(26));
-      for (let i = 0; i < 5; i++) { const ry = 32 + i * 4.2, w2 = 12.5 - i * 0.6; doc.line(X(-1.5), Y(ry), X(-w2), Y(ry + 3)); doc.line(X(1.5), Y(ry), X(w2), Y(ry + 3)); }
-      doc.line(X(-13), Y(72), X(0), Y(80)); doc.line(X(13), Y(72), X(0), Y(80));
-      for (const sx of [-1, 1]) { doc.line(X(sx * 11), Y(79), X(sx * 8.5), Y(116)); doc.line(X(sx * 8.5), Y(118), X(sx * 7.5), Y(144)); doc.line(X(sx * 21.5), Y(31), X(sx * 23.5), Y(56)); doc.line(X(sx * 23.5), Y(58), X(sx * 27), Y(83)); } });
-    font("b"); doc.setFontSize(6.5); doc.setTextColor(...DIM); doc.text("R", bx + 6, by + 14); doc.text("L", bx + bw - 6, by + 14, { align: "right" });
-    // Glowing areas; numbered so the list below the figure explains each one
-    const spots = []; regions.forEach((g, i) => { const [ox, oy] = RG[g.k], sides = SIDED.has(g.k) ? (dxR.includes(g.k) && side ? [side === "R" ? -1 : 1] : [-1, 1]) : [0]; sides.forEach(sg => spots.push({ g, n: i + 1, x: X(sg ? sg * ox : 0), y: Y(oy) })); });
-    for (const sp of spots) { const col = ST[sp.g.lv]; for (const [r, o] of [[9, 0.06], [6.5, 0.1], [4.5, 0.16], [3, 0.3]]) op(o, () => { doc.setFillColor(...col); doc.circle(sp.x, sp.y, r, "F"); }); doc.setFillColor(...col); doc.circle(sp.x, sp.y, 1.2, "F"); }
-    const worst = regions.slice().sort((a, b) => RANK[b.lv] - RANK[a.lv])[0];
-    if (worst) { const wy = Y(RG[worst.k][1]); for (let i = 0; i < 6; i++) op(0.22 - i * 0.035, () => { doc.setDrawColor(...CY); doc.setLineWidth(0.3); doc.line(bx + 4, wy - i * 0.8, bx + bw - 4, wy - i * 0.8); }); }
-    font("b"); doc.setFontSize(6); spots.forEach(sp => { const lx = sp.x + (sp.x >= cx ? 3.2 : -3.2); doc.setFillColor(...NI); doc.circle(lx, sp.y - 2.8, 1.9, "F"); doc.setDrawColor(...ST[sp.g.lv]); doc.setLineWidth(0.25); doc.circle(lx, sp.y - 2.8, 1.9, "S"); doc.setTextColor(...CREAM); doc.text(String(sp.n), lx, sp.y - 2.2, { align: "center" }); });
-    if (!regions.length) { font("r"); doc.setFontSize(7.5); doc.setTextColor(...DIM); doc.text("No body area flagged", cx, by + bh - 8, { align: "center" }); }
-
-    // Overall function index
-    const rx = bx + bw + 6, rw = W - M - rx, scored = items.filter(it => it.pct != null);
-    doc.setFillColor(...PANEL); doc.roundedRect(rx, by, rw, 50, 3, 3, "F");
-    font("b"); doc.setFontSize(6.2); doc.setTextColor(...GL); spaced("FUNCTION INDEX", rx + 6, by + 8, 0.7);
-    if (scored.length) { const idx = scored.reduce((a, it) => a + it.pct, 0) / scored.length, pv = scored.filter(it => it.prev != null),
-        pidx = pv.length ? pv.reduce((a, it) => a + it.prev, 0) / pv.length : null, lv = idx >= 0.7 ? "good" : idx >= 0.45 ? "warn" : "bad";
-      ring(rx + 24, by + 29, 15, 3.2, { pct: idx, prev: pidx, r: { band: ["", lv] }, t: {} }, true);
-      font("r"); doc.setFontSize(7.6); doc.setTextColor(...CREAM);
-      const tx = rx + 46, lines = doc.splitTextToSize(`Average of ${scored.length} scored test${scored.length > 1 ? "s" : ""}, where 100% is the best possible result.`, rw - 50);
-      doc.text(lines, tx, by + 18);
-      if (pidx != null && pv.length) { const d = Math.round((idx - pidx) * 100); font("h"); doc.setFontSize(13); doc.setTextColor(...(d > 0 ? ST.good : d < 0 ? ST.bad : CREAM)); doc.text(`${d > 0 ? "+" : ""}${d}%`, tx, by + 36);
-        font("r"); doc.setFontSize(7); doc.setTextColor(...DIM); doc.text("since the last visit", tx, by + 41); }
-      else { font("r"); doc.setFontSize(7); doc.setTextColor(...DIM); doc.text("First visit: this is the baseline.", tx, by + 36); }
-    } else { font("r"); doc.setFontSize(7.6); doc.setTextColor(...DIM); doc.text(doc.splitTextToSize("These tests are timed or measured, so each shows its own value below.", rw - 12), rx + 6, by + 20); }
-
-    // A ring for each test
-    const gy = by + 56, show = items.slice(0, 8), colW = rw / 2, rowH = 25.5;
-    doc.setFillColor(...PANEL); doc.roundedRect(rx, gy, rw, bh - 56, 3, 3, "F");
-    font("b"); doc.setFontSize(6.2); doc.setTextColor(...GL); spaced("TEST BY TEST", rx + 6, gy + 7.5, 0.7);
-    if (show.length <= 4) { const rh = Math.min(34, (bh - 70) / show.length);
-      show.forEach((it, i) => { const oy = gy + 13 + i * rh, rr = 9.5;
-        ring(rx + 15, oy + rr + 1, rr, 2.2, it);
-        const tx = rx + 30, tw = rw - 34; font("b"); doc.setFontSize(8.4); doc.setTextColor(...CREAM); doc.text(doc.splitTextToSize(pdfSafe(it.t.name), tw)[0], tx, oy + 4);
-        font("h"); doc.setFontSize(10.5); doc.text(pdfSafe(it.r.txt), tx, oy + 9.5);
-        font("b"); doc.setFontSize(6.8); doc.setTextColor(...(ST[it.r.band[1]] || GL)); doc.text(doc.splitTextToSize(pdfSafe(it.r.band[0]), tw)[0], tx, oy + 13.6);
-        const ex = it.r.lines[0] || (it.c && it.c.d != null ? `${it.c.d > 0 ? "+" : ""}${it.c.d}${it.t.unit ? " " + it.t.unit : ""} since ${fmt(it.c.prev.date)}.` : "");
-        if (ex) { font("r"); doc.setFontSize(6.4); doc.setTextColor(...DIM); doc.text(doc.splitTextToSize(pdfSafe(ex), tw).slice(0, 2), tx, oy + 17.4); }
-        if (i < show.length - 1) { doc.setDrawColor(40, 42, 48); doc.setLineWidth(0.2); doc.line(rx + 6, oy + rh - 3, rx + rw - 6, oy + rh - 3); } });
-    } else
-    show.forEach((it, i) => { const ox = rx + (i % 2) * colW, oy = gy + 12 + Math.floor(i / 2) * rowH;
-      ring(ox + 11, oy + 9, 7.2, 1.7, it);
-      const tx = ox + 21, tw = colW - 23; font("b"); doc.setFontSize(7.2); doc.setTextColor(...CREAM); doc.text(doc.splitTextToSize(pdfSafe(it.t.short || it.t.name), tw)[0], tx, oy + 5);
-      font("h"); doc.setFontSize(8); doc.text(pdfSafe(it.r.txt), tx, oy + 9.6);
-      font("r"); doc.setFontSize(6.3); doc.setTextColor(...ST[it.r.band[1]] || GL); doc.text(doc.splitTextToSize(pdfSafe(it.r.band[0]), tw).slice(0, 2), tx, oy + 13.4); });
-    if (items.length > 8) { font("r"); doc.setFontSize(6.5); doc.setTextColor(...DIM); doc.text(`+ ${items.length - 8} more in the results section`, rx + 6, gy + bh - 60); }
-
-    // What the lit areas are
-    let ly = by + bh + 8; doc.setFillColor(...PANEL); doc.roundedRect(bx, ly - 2, bw, 271 - ly, 3, 3, "F");
-    font("b"); doc.setFontSize(6.2); doc.setTextColor(...GL); spaced("AREAS FOUND", bx + 6, ly + 4.5, 0.7); ly += 9.5;
-    regions.forEach((g, i) => { if (ly > 266) return; const col = ST[g.lv]; doc.setFillColor(...col); doc.circle(bx + 8, ly - 1, 1.9, "F"); font("b"); doc.setFontSize(6); doc.setTextColor(...NI); doc.text(String(i + 1), bx + 8, ly - 0.4, { align: "center" });
-      font("b"); doc.setFontSize(7.4); doc.setTextColor(...CREAM); const nm = RG[g.k][2] + (SIDED.has(g.k) && dxR.includes(g.k) && side ? (side === "R" ? " (right)" : " (left)") : ""); doc.text(pdfSafe(nm), bx + 12, ly);
-      font("r"); doc.setFontSize(6.4); doc.setTextColor(...DIM); const why = g.tests.length ? g.tests.slice(0, 3).map(it => `${it.t.short || it.t.name} ${it.r.txt}`).join(", ") : "From the diagnosis"; doc.text(doc.splitTextToSize(pdfSafe(why), bw - 18)[0], bx + 12, ly + 3.4); ly += 9; });
-    if (!regions.length) { font("r"); doc.setFontSize(7); doc.setTextColor(...DIM); doc.text("The tests were general, so no single area is marked.", bx + 6, ly); }
-
-    // Then vs now
-    const cy0 = by + bh + 6; doc.setFillColor(...PANEL); doc.roundedRect(rx, cy0, rw, 271 - cy0, 3, 3, "F");
-    font("b"); doc.setFontSize(6.2); doc.setTextColor(...GL); spaced("THEN VS NOW", rx + 6, cy0 + 6.5, 0.7);
-    const cmp = items.filter(it => it.pct != null && it.prev != null).slice(0, 6);
-    if (cmp.length) { let yy = cy0 + 13; const lx = rx + 6, tx0 = rx + 28, tw = rw - 46;
-      font("r"); doc.setFontSize(5.8); doc.setTextColor(...DIM); doc.text("Last visit", tx0, yy - 1.5); doc.setTextColor(...GL); doc.text("Today", tx0 + 16, yy - 1.5);
-      for (const it of cmp) { yy += 4; font("b"); doc.setFontSize(6.8); doc.setTextColor(...CREAM); doc.text(doc.splitTextToSize(pdfSafe(it.t.short || it.t.name), 20)[0], lx, yy + 2.2);
-        doc.setFillColor(40, 42, 48); doc.roundedRect(tx0, yy - 0.6, tw, 1.4, 0.7, 0.7, "F"); doc.setFillColor(...DIM); doc.roundedRect(tx0, yy - 0.6, Math.max(1.4, tw * it.prev), 1.4, 0.7, 0.7, "F");
-        doc.setFillColor(40, 42, 48); doc.roundedRect(tx0, yy + 1.8, tw, 2, 1, 1, "F"); doc.setFillColor(...GOLD); doc.roundedRect(tx0, yy + 1.8, Math.max(2, tw * it.pct), 2, 1, 1, "F");
-        const d = Math.round((it.pct - it.prev) * 100); font("h"); doc.setFontSize(7.6); doc.setTextColor(...(d > 0 ? ST.good : d < 0 ? ST.bad : CREAM)); doc.text(`${d > 0 ? "+" : ""}${d}%`, W - M - 5, yy + 2.6, { align: "right" }); yy += 4.5; } }
-    else { font("r"); doc.setFontSize(7.2); doc.setTextColor(...DIM); doc.text(doc.splitTextToSize("This is the first visit for these tests. From the next visit this panel compares the results side by side.", rw - 12), rx + 6, cy0 + 14); }
-    // How to read the page
-    font("r"); doc.setFontSize(6); doc.setTextColor(...DIM);
-    doc.text(pdfSafe("Rings show how close each result is to the best possible score. Green: good. Amber: keep working on it. Red: needs treatment. The faint inner ring is the last visit."), W / 2, 276, { align: "center", maxWidth: CW });
-    return true;
-  };
 
   // ---------- Cover header (when there is no scan page) ----------
-  const scanned = scanPage();
-  if (scanned) { doc.addPage(); watermark(); slimHead(); }
+  const shots = await scanImages(p, list, title), scanned = shots.length > 0;
+  if (scanned) { shots.forEach((im, i) => { if (i) doc.addPage(); doc.addImage(im, "JPEG", 0, 0, W, H, undefined, "FAST"); }); doc.addPage(); watermark(); slimHead(); }
   else {
   watermark();
   doc.setFillColor(...NIGHT); doc.rect(0, 0, W, 38, "F");
