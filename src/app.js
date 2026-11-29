@@ -911,6 +911,8 @@ VIEWS.settings = () => {
       <div class="segc" role="group" aria-label="How you use MotionPlus">${[["clinic", "Clinic"], ["solo", "Individual"]].map(([v, l]) => `<button data-act="setMode" data-v="${v}" aria-pressed="${(s.mode || "clinic") === v}">${l}</button>`).join("")}</div>
       <div class="srow"><span class="grow"><b>Assessment style</b><small>One question per page with tips, or every question on one page.</small></span></div>
       <div class="segc" role="group" aria-label="Assessment style">${[["guided", "One per page"], ["list", "All on one page"]].map(([v, l]) => `<button data-act="formMode" data-v="${v}" aria-pressed="${(s.formMode || "guided") === v}">${l}</button>`).join("")}</div>
+      <div class="srow"><span class="grow"><b>PDF report style</b><small>Classic: written report and results. Body scan: the body with each area's measurements. Analytics: charts, trends, symmetry and goals.</small></span></div>
+      <div class="segc" role="group" aria-label="PDF report style">${[["classic", "Classic"], ["scan", "Body scan"], ["analytics", "Analytics"]].map(([v, l]) => `<button data-act="reportStyle" data-v="${v}" aria-pressed="${(s.reportStyle || "scan") === v}">${l}</button>`).join("")}</div>
       <div class="srow"><span class="grow"><b>Haptics</b><small>A short pulse when something is saved or needs attention. Android phones only; iPhone browsers don't allow it.</small></span>
         <button class="switch" role="switch" aria-checked="${s.haptics !== false}" data-act="haptics" data-v="${s.haptics === false ? "on" : "off"}" aria-label="Haptics"><i></i></button></div>
       <div class="srow"><span class="grow"><b>Text size</b><small>Makes every screen larger or smaller.</small></span></div>
@@ -999,6 +1001,7 @@ function setLogo(file) {
 
 /* ---------- PDF ---------- */
 /*SCAN*/
+/*ANALYTICS*/
 function pdfSafe(s) { return String(s ?? "").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/₂/g, "2").replace(/✦/g, "").replace(/[^\x00-\xFF–—‘’“”•…]/g, ""); }
 async function makePdf({ pid, aids, report, title }) {
   if (!window.jspdf) await need("jspdf").catch(() => {});
@@ -1209,7 +1212,7 @@ function cleanReport(r) {
 }
 function cleanSettings(s) {
   if (!s || typeof s !== "object") return null;
-  const o = {}; for (const k of ["clinic", "branch", "therapist", "prefix", "phone", "email", "address"]) if (s[k] != null) o[k] = txt(s[k]);
+  const o = {}; for (const k of ["clinic", "branch", "therapist", "prefix", "phone", "email", "address", "reportStyle"]) if (s[k] != null) o[k] = txt(s[k]);
   if ("logo" in s) { o.logo = typeof s.logo === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(s.logo) ? s.logo : null; const ar = numOr(s.logoAR); o.logoAR = ar > 0 ? ar : 1; }
   o.next = Math.max(1, Math.floor(numOr(s.next) || 1));
   if (Array.isArray(s.hiddenTpl)) o.hiddenTpl = s.hiddenTpl.filter(id => typeof id === "string" && TPLMAP[id] && !TPLMAP[id].tool);
@@ -1304,6 +1307,7 @@ const ACT = {
   ...CARDIO_ACT,
   toastAct: () => { const fn = toast.fn; $("#toast").hidden = true; toast.fn = null; fn?.(); },
   about: () => go("about"),
+  reportStyle: d => { db.settings.reportStyle = d.v; save(); render(); toast(`PDF reports will use the ${{ classic: "Classic", scan: "Body scan", analytics: "Analytics" }[d.v]} style.`); },
   lockNow: () => lockNow(),
   setPin: () => setPin(),
   removePin: () => removePin(),

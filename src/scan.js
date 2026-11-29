@@ -331,7 +331,9 @@ async function scanImages(p, list, title) {
   try { const D = scanData(p, list); if (!D.tests.some(x => x.r.val != null) && !D.rom.length && !D.mmt.length) return [];
     const cp = typeof campOf === "function" ? campOf(p) : null, s = db.settings;
     const sub = cp ? `Screening camp · ${cp.name}` : [s.clinic, s.branch].filter(Boolean).join("  ·  ");
-    const pages = [scPage1(p, D, title, sub), scPage2(p, D, title, sub)].filter(Boolean), out = [];
+    const st = db.settings.reportStyle || "scan"; if (st === "classic") return [];
+    let pages; if (st === "analytics") { const A = anData(p, list, D); pages = [anPageA(p, D, A, title, sub), anPageB(p, D, A, title, sub, list)]; } else pages = [scPage1(p, D, title, sub), scPage2(p, D, title, sub)];
+    pages = pages.filter(Boolean); const out = [];
     for (const pg of pages) out.push(await scImage(scSvg(pg)));
     return out; }
   catch (e) { console.warn("scan pages", e); return []; }
