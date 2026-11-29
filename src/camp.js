@@ -43,6 +43,7 @@ VIEWS.camp = () => {
       <button class="primary" data-act="newPatient"><b>+ New camp patient</b><small>Code ${esc(nextCodePreview())}</small></button>
       <button data-act="campRecvGo">${CAMP_QR_IC}<b>Receive by QR</b><small>From another camp phone</small></button>
     </div>
+    <button class="linkbar desk" data-act="campDeskGo"><span class="grow"><b>Consultation desk</b><small>Type the patient code to open their report. For the laptop or tablet in the consultation room.</small></span><span class="chev" aria-hidden="true">›</span></button>
     <input id="q" type="search" placeholder="Search ${ps.length} camp patients" value="${esc(q)}" aria-label="Search camp patients">
     <div class="stack" id="plist"></div>
     <p class="note">This phone shows only camp tools. Assess with Posture or Gait, and linked phones get every result by themselves. Without a link, tap Send by QR on the patient.</p>
@@ -163,7 +164,7 @@ function campImport(data, quiet) {
   save(); hz("success");
   if (quiet) { linkLog.unshift({ code: p.code, at: Date.now() }); linkLog.length = Math.min(linkLog.length, 20);
     if (added) toast(`${p.code} arrived from the assessing phone, ${added} result${added > 1 ? "s" : ""}.`);
-    if (view.name === "camp" || view.name === "patients" || (view.name === "patient" && view.args && view.args[0] === p.id)) render(); return; }
+    if (view.name === "camp" || view.name === "patients" || view.name === "campDesk" || (view.name === "patient" && view.args && view.args[0] === p.id)) render(); return; }
   go("patient", p.id);
   toast(added ? `Received ${p.code} with ${added} result${added > 1 ? "s" : ""}. Open the consultation room to explain them.` : `${p.code} is already up to date on this phone.`);
 }
@@ -308,4 +309,38 @@ Object.assign(CAMP_ACT, {
   linkAdd: () => { linkSt = { role: "recv", stage: "scan" }; go("campLink"); },
   linkRole: d => { if (d.v === "send") linkOffer().catch(() => { linkSt = null; toast("The link couldn't start on this phone."); go("camp"); }); else { linkSt = { role: "recv", stage: "scan" }; go("campLink"); } },
   linkNext: () => { if (linkSt) { linkSt.stage = "scan"; go("campLink"); } },
+});
+
+/* ---------- Consultation desk ----------
+   The consultant keeps this open on the laptop or tablet: type the code the patient was given, and their consultation
+   room opens. Results get here from the assessing phone through Link phones (or Send by QR). */
+// Returns the matching patients. "12", "0012", "A12" and "CAMP-A-0012" all find CAMP-A-0012.
+function deskFind(q) {
+  const norm = x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), t = norm(q); if (!t) return [];
+  const ps = db.patients.filter(p => p.camp === db.settings.camp), exact = ps.filter(p => norm(p.code) === t); if (exact.length) return exact;
+  const m = /^([A-Z]*)0*(\d+)$/.exec(t); if (!m) return [];
+  return ps.filter(p => { const c = /^([A-Z0-9]*?)0*(\d+)$/.exec(norm(p.code)); return c && c[2] === m[2] && (!m[1] || c[1].endsWith(m[1])); });
+}
+let deskVal = ""; document.addEventListener("input", e => { if (e.target.id === "deskq") deskVal = e.target.value; });
+VIEWS.campDesk = () => {
+  chrome(null); const ps = db.patients.filter(p => p.camp === db.settings.camp), linked = linkOpen().length;
+  const recent = ps.filter(p => db.assessments.some(a => a.pid === p.id)).slice(0, 8);
+  $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Consultation desk</h1></header>
+  <div class="stack desk">
+    <label class="deskin"><span>Patient code</span><input id="deskq" inputmode="numeric" autocomplete="off" placeholder="e.g. 12" aria-label="Patient code" value="${esc(deskVal)}"></label>
+    <button class="primary wide" data-act="deskOpen">Open report</button>
+    <p class="err" id="deskerr" aria-live="polite"></p>
+    ${recent.length ? `<h2 class="sect">Ready to explain</h2><div class="deskgrid">${recent.map(p => `<button data-act="deskPick" data-pid="${p.id}"><b>${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.dx].filter(Boolean).join(" · ")) || "&nbsp;"}</small></button>`).join("")}</div>` : ""}
+    <p class="note">${linked ? "This device is linked, so new patients appear here as soon as they are assessed." : "This device isn't linked yet. On the camp home, tap Link phones once so patients arrive here by themselves."} Typing just the number works: 12 opens ${esc((curCamp()?.prefix || "CAMP") + "-0012")}.</p>
+  </div>`;
+  const i = $("#deskq"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus();
+};
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "deskq") { e.preventDefault(); CAMP_ACT.deskOpen(); } });
+Object.assign(CAMP_ACT, {
+  campDeskGo: () => go("campDesk"),
+  deskPick: d => { deskVal = ""; go("consult", d.pid); },
+  deskOpen: () => { const q = $("#deskq")?.value, hits = deskFind(q), er = $("#deskerr");
+    if (hits.length === 1) { deskVal = ""; return go("consult", hits[0].id); }
+    if (hits.length > 1) { if (er) er.innerHTML = `More than one patient has that number. Tap the right one: ${hits.map(p => `<button class="ghost sm" data-act="deskPick" data-pid="${p.id}">${esc(p.code)}</button>`).join(" ")}`; return; }
+    if (er) er.textContent = !String(q || "").trim() ? "Type the patient code first." : linkOpen().length ? `${String(q).trim()} hasn't arrived yet. It appears once the assessing phone saves a result.` : `${String(q).trim()} isn't on this device. Link phones once, or receive the patient by QR.`; hz("warn"); },
 });
