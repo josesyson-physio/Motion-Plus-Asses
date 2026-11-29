@@ -6334,7 +6334,8 @@ async function scanImages(p, list, title) {
     const cp = typeof campOf === "function" ? campOf(p) : null, s = db.settings;
     const sub = cp ? `Screening camp · ${cp.name}` : [s.clinic, s.branch].filter(Boolean).join("  ·  ");
     const st = db.settings.reportStyle || "scan"; if (st === "classic") return [];
-    let pages; if (st === "analytics") { const A = anData(p, list, D); pages = [anPageA(p, D, A, title, sub), anPageB(p, D, A, title, sub, list)]; } else pages = [scPage1(p, D, title, sub), scPage2(p, D, title, sub)];
+    let pages; if (st === "analytics") { const A = anData(p, list, D); pages = [scPage1(p, D, title, sub), anPageA(p, D, A, title, sub), anPageB(p, D, A, title, sub, list), await pnPage(p, list, title, sub, anHeader)]; }
+    else pages = [scPage1(p, D, title, sub), scPage2(p, D, title, sub), await pnPage(p, list, title, sub, scHeader)];
     pages = pages.filter(Boolean); const out = [];
     for (const pg of pages) out.push(await scImage(scSvg(pg)));
     return out; }
@@ -6504,6 +6505,113 @@ function anPageB(p, D, A, title, sub, list) {
   for (const b of blocks) { if (y + b.h > 1610) continue; o += scCard(60, y, SC.W - 120, b.h) + b.draw(60, y, SC.W - 120); y += b.h + 20; }
   const refs = A.refs.length ? ` Normal references: ${A.refs.join(", ")}; six-minute walk against predicted distance.` : "";
   scWrap(`Scores are shown as a share of the best possible result or of a normal reference.${refs} MCID values come from published studies for each test.`, SC.W - 160, 11.5).slice(0, 2).forEach((l, i) => { o += scT(SC.W / 2, 1632 + i * 16, l, { size: 11.5, c: SC.muted, a: "middle" }); });
+  return o;
+}
+
+/* ---------- Posture analysis page (both visual styles) ----------
+   Uses the landmarks the posture tool saved when it has them (front, side and back skeletons on a plumb line),
+   otherwise a side-view outline built from the saved measurements next to the ideal alignment. */
+const PN = { headTilt: ["Head tilt", "°", 2, 4], headShift: ["Head lateral shift", "%", 1.5, 3], shoulderLevel: ["Shoulder level", "°", 2, 4], trunkShift: ["Trunk lateral shift", "%", 1.5, 3], pelvicLevel: ["Pelvic level", "°", 2, 4],
+  kneeFrontL: ["Left knee frontal alignment", "°", 4, 8], kneeFrontR: ["Right knee frontal alignment", "°", 4, 8], fwdHead: ["Forward head angle", "°", 10, 20], earPlumb: ["Ear to plumb line", "%", 2.5, 5],
+  shoulderPlumb: ["Shoulder to plumb line", "%", 2.5, 5], hipPlumb: ["Hip to plumb line", "%", 2, 4], kneePlumb: ["Knee to plumb line", "%", 2, 4], trunkIncl: ["Trunk inclination", "°", 4, 8],
+  kneeSagL: ["Left knee sagittal angle", "°", 5, 10], kneeSagR: ["Right knee sagittal angle", "°", 5, 10], kneeSag: ["Knee sagittal angle", "°", 5, 10], shankIncl: ["Lower leg inclination", "°", 6, 12],
+  kyphosis: ["Thoracic kyphosis", "°", null, 10, 20, 45], lordosis: ["Lumbar lordosis", "°", null, 10, 40, 60], pelvicTilt: ["Pelvic tilt", "°", null, 5, 4, 15] };
+const PN_RE = [[/forward head/i, "fwdHead"], [/kyphos/i, "kyphosis"], [/lordos/i, "lordosis"], [/knee sag/i, "kneeSag"], [/pelvic tilt/i, "pelvicTilt"], [/shoulder level/i, "shoulderLevel"], [/pelvic level/i, "pelvicLevel"], [/head tilt/i, "headTilt"], [/trunk incl/i, "trunkIncl"], [/head.*shift/i, "headShift"], [/trunk.*shift/i, "trunkShift"]];
+const PN_REG = [["Head and neck", ["headTilt", "headShift", "fwdHead", "earPlumb"], "head"], ["Shoulders", ["shoulderLevel", "shoulderPlumb"], "shoulder"], ["Trunk and spine", ["trunkShift", "trunkIncl", "kyphosis", "lordosis"], "trunk"],
+  ["Pelvis and hips", ["pelvicLevel", "hipPlumb", "pelvicTilt"], "pelvis"], ["Knees", ["kneeFrontL", "kneeFrontR", "kneeSagL", "kneeSagR", "kneeSag", "kneePlumb"], "knee"], ["Ankles and feet", ["shankIncl"], "ankle"]];
+const pnLv = (k, v) => { const d = PN[k]; if (!d || v == null) return "neutral"; const a = Math.abs(v); if (d[2] != null) return a <= d[2] ? "good" : a <= d[3] ? "warn" : "bad"; return v >= d[4] && v <= d[5] ? "good" : v >= d[4] - d[3] && v <= d[5] + d[3] ? "warn" : "bad"; };
+async function pnSession(str) {
+  if (typeof str !== "string" || !str) return null;
+  try { let json = str; if (str.startsWith("gz:")) json = await new Response(new Blob([unb64(str.slice(3))]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    const d = JSON.parse(json); return d && d.app === "MotionPlus" ? d : null; } catch (e) { return null; }
+}
+function pnSkeleton(x, y, w, h, v, view, metrics, stat) {
+  const P = v.pts || {}, ks = Object.keys(P).filter(k => P[k] && typeof P[k].x === "number"); if (ks.length < 6) return "";
+  const xs = ks.map(k => P[k].x), ys = ks.map(k => P[k].y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sc = Math.min((w - 40) / ((x1 - x0) || 1), (h - 70) / ((y1 - y0) || 1)), ox = x + w / 2 - (x0 + x1) / 2 * sc, oy = y + 50 - y0 * sc + ((h - 70) - (y1 - y0) * sc) / 2;
+  const X = k => ox + P[k].x * sc, Y = k => oy + P[k].y * sc, has2 = (a, b) => P[a] && P[b];
+  const reg = k => /Ear|Eye|nose/.test(k) ? "head" : /Sh|Elb|Wri/.test(k) ? "shoulder" : /Hip/.test(k) ? "pelvis" : /Knee/.test(k) ? "knee" : "ankle";
+  const col = k => { const s = stat[reg(k)]; return s === "treat" ? SC.bad : s === "train" ? SC.warn : s === "ok" ? SC.good : SC.gold; };
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#F6F7F9"/>`; for (let gy = y + 20; gy < y + h; gy += 28) s += `<line x1="${x + 10}" y1="${gy}" x2="${x + w - 10}" y2="${gy}" stroke="#E7EAEE"/>`;
+  const frontal = view === "ant" || view === "post", side = view === "latL" ? "l" : "r";
+  const plumbX = frontal ? (has2("lAnk", "rAnk") ? (X("lAnk") + X("rAnk")) / 2 : x + w / 2) : P[side + "Ank"] ? X(side + "Ank") : x + w / 2;
+  s += `<line x1="${plumbX}" y1="${y + 34}" x2="${plumbX}" y2="${y + h - 14}" stroke="${ANC.teal}" stroke-width="2" stroke-dasharray="7 6"/>`;
+  const bones = frontal ? [["lSh", "rSh"], ["lSh", "lElb"], ["lElb", "lWri"], ["rSh", "rElb"], ["rElb", "rWri"], ["lSh", "lHip"], ["rSh", "rHip"], ["lHip", "rHip"], ["lHip", "lKnee"], ["lKnee", "lAnk"], ["rHip", "rKnee"], ["rKnee", "rAnk"], ["lAnk", "lHeel"], ["lHeel", "lToe"], ["rAnk", "rHeel"], ["rHeel", "rToe"]]
+    : [["Ear", "Sh"], ["Sh", "Elb"], ["Elb", "Wri"], ["Sh", "Hip"], ["Hip", "Knee"], ["Knee", "Ank"], ["Ank", "Heel"], ["Heel", "Toe"], ["Ank", "Toe"]].map(([a, b]) => [side + a, side + b]);
+  for (const [a, b] of bones) if (has2(a, b)) s += `<line x1="${X(a).toFixed(1)}" y1="${Y(a).toFixed(1)}" x2="${X(b).toFixed(1)}" y2="${Y(b).toFixed(1)}" stroke="${ANC.navy}" stroke-width="5" stroke-linecap="round" opacity=".85"/>`;
+  const hk = frontal ? ["lEar", "rEar"].filter(k => P[k]) : [side + "Ear"].filter(k => P[k]);
+  if (hk.length) { const hx = hk.reduce((t, k) => t + X(k), 0) / hk.length, hy = hk.reduce((t, k) => t + Y(k), 0) / hk.length, r = frontal && hk.length === 2 ? Math.abs(X(hk[0]) - X(hk[1])) * 0.62 : 16; s += `<circle cx="${hx.toFixed(1)}" cy="${(hy - r * 0.15).toFixed(1)}" r="${Math.max(12, r).toFixed(1)}" fill="none" stroke="${ANC.navy}" stroke-width="4" opacity=".85"/>`; }
+  if (frontal) for (const [a, b, m] of [["lSh", "rSh", "shoulderLevel"], ["lHip", "rHip", "pelvicLevel"]]) if (has2(a, b)) { const mx = Math.min(X(a), X(b)) - 22, Mx = Math.max(X(a), X(b)) + 22, my = (Y(a) + Y(b)) / 2;
+    s += `<line x1="${mx}" y1="${my}" x2="${Mx}" y2="${my}" stroke="${SC.faint}" stroke-dasharray="4 4"/>`; if (metrics[m] != null) s += scT(Mx + 4, my + 4, `${Math.abs(metrics[m]).toFixed(1)}°`, { size: 11.5, f: "S", w: 700, c: scLv(pnLv(m, metrics[m])) }); }
+  if (!frontal && metrics.fwdHead != null && P[side + "Ear"]) s += scT(X(side + "Ear") + 22, Y(side + "Ear") - 6, `${Math.abs(metrics.fwdHead).toFixed(0)}° head`, { size: 11.5, f: "S", w: 700, c: scLv(pnLv("fwdHead", metrics.fwdHead)) });
+  for (const k of ks) if (!/Eye|nose/.test(k)) s += `<circle cx="${X(k).toFixed(1)}" cy="${Y(k).toFixed(1)}" r="6" fill="#fff" stroke="${col(k)}" stroke-width="3"/>`;
+  s += scCap(x + 16, y + 28, { ant: "Front", post: "Back", latL: "Left side", latR: "Right side" }[view] || view, ANC.navy);
+  return s;
+}
+// Side-view outline from the measurements, drawn over the ideal alignment.
+function pnSchematic(x, y, w, h, M) {
+  const S = (h - 90) / 1000, cx = x + w / 2 - 20, by = y + h - 30, deg = d => (d || 0) * Math.PI / 180;
+  const ideal = { ank: [0, 975], knee: [0, 720], hip: [0, 490], sh: [0, 205], ear: [0, 95] }, pt = (q) => [cx + q[0] * S, y + 40 + q[1] * S];
+  const knee = M.kneeSag ?? M.kneeSagL ?? M.kneeSagR ?? 0, kyph = M.kyphosis != null ? Math.max(0, M.kyphosis - 45) : 0, ti = M.trunkIncl ?? kyph * 0.6, fh = M.fwdHead ?? 0;
+  const pK = [Math.sin(deg(knee)) * 255, 722], pH = [pK[0] - Math.sin(deg(knee)) * 120, 492], pS = [pH[0] + Math.sin(deg(ti)) * 290, 210], pE = [pS[0] + Math.tan(deg(Math.min(60, Math.max(0, fh)))) * 110, 100];
+  const line = (pts, st) => `<path d="${scPath(pts.map(pt))}" fill="none" ${st}/>`;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#F6F7F9"/>`; for (let gy = y + 20; gy < y + h; gy += 28) s += `<line x1="${x + 10}" y1="${gy}" x2="${x + w - 10}" y2="${gy}" stroke="#E7EAEE"/>`;
+  s += `<line x1="${cx}" y1="${y + 30}" x2="${cx}" y2="${by + 10}" stroke="${ANC.teal}" stroke-width="2" stroke-dasharray="7 6"/>`;
+  s += line([ideal.ank, ideal.knee, ideal.hip, ideal.sh, ideal.ear], `stroke="${SC.faint}" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"`) + `<circle cx="${pt(ideal.ear)[0]}" cy="${pt([0, 70])[1]}" r="${52 * S}" fill="none" stroke="${SC.faint}" stroke-width="3" stroke-dasharray="3 7"/>`;
+  const spine = [pH, [pH[0] - 6, 400], [(pH[0] + pS[0]) / 2 - kyph * 1.4 - 8, 320], pS];
+  const body = (pts, wd) => line(pts, `stroke="#A3AFBE" stroke-width="${wd * S + 4}" stroke-linecap="round" stroke-linejoin="round"`) + line(pts, `stroke="url(#skinS)" stroke-width="${wd * S}" stroke-linecap="round" stroke-linejoin="round"`);
+  s += `<defs><linearGradient id="skinS" x1="0" x2="1"><stop offset="0" stop-color="#DCE3EC"/><stop offset=".5" stop-color="#F6F8FB"/><stop offset="1" stop-color="#DCE3EC"/></linearGradient></defs>`;
+  const arm = [[pS[0] + 4, 230], [pS[0] + 14, 420], [pS[0] + 30, 600]];
+  s += body([[0, 975], pK, pH], 92) + body([[20, 985], [70, 992]], 34) + body(spine, 150) + body([pS, [pS[0] + (pE[0] - pS[0]) * 0.6, 140]], 70) + body(arm, 52);
+  s += `<circle cx="${pt(pE)[0] + 8 * S}" cy="${pt([0, 72])[1]}" r="${58 * S}" fill="url(#skinS)" stroke="#A3AFBE" stroke-width="3"/>`;
+  s += line([[0, 975], pK, pH], `stroke="${ANC.navy}" stroke-width="3" opacity=".5" stroke-linecap="round"`) + line(spine, `stroke="${ANC.navy}" stroke-width="3" opacity=".5" stroke-dasharray="6 5" stroke-linecap="round"`) + line([pS, pE], `stroke="${ANC.navy}" stroke-width="3" opacity=".5" stroke-linecap="round"`);
+  const tag = (q, k, v, txt) => { if (v == null) return ""; const [px, py] = pt(q); return `<circle cx="${px}" cy="${py}" r="8" fill="#fff" stroke="${scLv(pnLv(k, v))}" stroke-width="3.5"/>` + scT(px + 18, py + 5, txt, { size: 12.5, f: "S", w: 700, c: scLv(pnLv(k, v)) }); };
+  s += tag(pE, "fwdHead", M.fwdHead, `Head ${Math.round(M.fwdHead ?? 0)}°`) + tag([pS[0] - kyph * 0.7, 300], "kyphosis", M.kyphosis, `Upper back ${Math.round(M.kyphosis ?? 0)}°`) + tag(pK, "kneeSag", M.kneeSag ?? M.kneeSagL ?? M.kneeSagR, `Knee ${Math.round(knee)}°`);
+  s += scCap(x + 16, y + 28, "Side view from measurements", ANC.navy) + scT(x + 16, y + h - 12, "Dotted grey: ideal alignment.  Teal: plumb line.", { size: 11, c: SC.muted });
+  return s;
+}
+function pnGauge(x, y, w, k, v) {
+  const d = PN[k], lv = pnLv(k, v); let s = scT(x, y, d[0], { size: 13.5, w: 700, c: SC.body }) + scT(x + w, y, `${v.toFixed(1).replace(/\.0$/, "")}${d[1]}`, { size: 14.5, f: "S", w: 700, c: scLv(lv), a: "end" });
+  const by = y + 12, bh = 9; let zones, max;
+  if (d[2] != null) { max = Math.max(d[3] * 1.6, Math.abs(v) * 1.15); zones = [[0, d[2], SC.good], [d[2], d[3], SC.warn], [d[3], max, SC.bad]]; }
+  else { max = Math.max(d[5] + d[3] * 2, v * 1.15); zones = [[0, d[4] - d[3], SC.bad], [d[4] - d[3], d[4], SC.warn], [d[4], d[5], SC.good], [d[5], d[5] + d[3], SC.warn], [d[5] + d[3], max, SC.bad]].filter(z => z[1] > z[0]); }
+  const X = q => x + w * Math.max(0, Math.min(1, q / max));
+  for (const [a, b, c] of zones) s += `<rect x="${X(a)}" y="${by}" width="${Math.max(0, X(b) - X(a) - 1.5)}" height="${bh}" fill="${c}" opacity=".28"/>`;
+  s += `<circle cx="${X(Math.abs(d[2] != null ? Math.abs(v) : v))}" cy="${by + bh / 2}" r="8" fill="${scLv(lv)}" stroke="#fff" stroke-width="3"/>`;
+  s += scT(x, by + 28, d[2] != null ? `Normal up to ${d[2]}${d[1]}` : `Normal ${d[4]} to ${d[5]}${d[1]}`, { size: 11, c: SC.muted });
+  return s;
+}
+async function pnPage(p, list, title, sub, head) {
+  const a = list.filter(x => x.tid === "posture").at(-1); if (!a) return null;
+  const v = a.values, ses = await pnSession(v.session), M = {}, stat = {};
+  if (ses && ses.metrics) for (const [k, x] of Object.entries(ses.metrics)) if (PN[k] && typeof x === "number" && isFinite(x)) M[k] = x;
+  for (const ln of String(v.measures || "").split("\n")) { const m = ln.match(/^\s*([^:]+):\s*(-?[\d.]+)/); if (!m) continue; const k = (PN_RE.find(([re]) => re.test(m[1])) || [])[1]; if (k && M[k] == null && !(k === "kneeSag" && (M.kneeSagL != null || M.kneeSagR != null))) M[k] = +m[2]; }
+  if (ses && ses.regionStatus) Object.assign(stat, ses.regionStatus);
+  const regs = PN_REG.map(([name, ks, key]) => { const lvs = ks.filter(k => M[k] != null).map(k => pnLv(k, M[k])); const sc0 = ses?.regionScores?.[key];
+    const lv = stat[key] ? { ok: "good", train: "warn", treat: "bad" }[stat[key]] || "neutral" : lvs.includes("bad") ? "bad" : lvs.includes("warn") ? "warn" : lvs.length ? "good" : null;
+    return lv ? { name, lv, score: typeof sc0 === "number" ? Math.round(sc0) : null } : null; }).filter(Boolean);
+  for (const r of regs) { const key = PN_REG.find(q => q[0] === r.name)[2]; if (!stat[key]) stat[key] = { good: "ok", warn: "train", bad: "treat" }[r.lv]; }
+  let o = head(p, "Posture analysis  ·  " + title, sub), y = 246;
+  // Figures
+  const views = ses?.views ? ["ant", "latR", "latL", "post"].filter(k => ses.views[k]?.pts).slice(0, 3) : [];
+  const fh = 720; o += scCard(60, y, SC.W - 120, fh + 40);
+  const figW = views.length ? Math.min(330, (SC.W - 120 - 40 - 380 - 20 * (views.length - 1)) / views.length) : 420; let fx = 80;
+  if (views.length) for (const k of views) { o += pnSkeleton(fx, y + 20, figW, fh, ses.views[k], k, M, stat); fx += figW + 20; }
+  else { o += pnSchematic(fx, y + 20, figW, fh, M); fx += figW + 20; }
+  // Score and regions beside the figures
+  const rx = fx + 10, rw = SC.W - 80 - rx, n = Math.round(+v.score || 0), lv = n >= 80 ? "good" : n >= 60 ? "warn" : "bad";
+  o += scCap(rx, y + 52, "Posture score", ANC.navy) + scRing(rx + 64, y + 136, 56, 14, n / 100, scLv(lv), null) + scT(rx + 64, y + 148, String(n), { size: 32, f: "S", w: 700, c: SC.ink, a: "middle" });
+  o += scT(rx + 140, y + 128, v.rating || "", { size: 20, f: "S", w: 700, c: scLv(lv) }) + scT(rx + 140, y + 150, "out of 100", { size: 12, c: SC.muted });
+  regs.slice(0, 6).forEach((r, i) => { const ry = y + 236 + i * 58; o += scT(rx, ry, r.name, { size: 13.5, w: 700, c: SC.body }) + scChip(rx + rw, ry, { good: "Good", warn: "Train", bad: "Treat", neutral: "–" }[r.lv], r.lv, "end");
+    o += scBar(rx, ry + 12, rw, 8, r.score != null ? r.score / 100 : { good: 0.9, warn: 0.6, bad: 0.3 }[r.lv] ?? 0.5, scLv(r.lv)); if (r.score != null) o += scT(rx, ry + 36, `${r.score}/100`, { size: 11, c: SC.muted }); });
+  y += fh + 60;
+  // Measurements against normal ranges
+  const mk = Object.keys(M).filter(k => PN[k]).slice(0, 10);
+  if (mk.length) { const rows = Math.ceil(mk.length / 2), h = 80 + rows * 66; if (y + h < 1610) { o += scCard(60, y, SC.W - 120, h) + anTitle(88, y + 44, "Measurements against normal");
+    const cw = (SC.W - 176 - 40) / 2; mk.forEach((k, i) => { o += pnGauge(88 + (i % 2) * (cw + 40), y + 92 + Math.floor(i / 2) * 66, cw, k, M[k]); }); y += h + 20; } }
+  const fo = String(v.focus || "").split("\n").filter(Boolean).slice(0, 3), fi = String(v.findings || "").split("\n").filter(Boolean)[0];
+  if ((fo.length || fi) && y + 150 < 1640) { const h = Math.min(1640 - y, 70 + (fi ? 30 : 0) + fo.length * 26); o += scCard(60, y, SC.W - 120, h) + anTitle(88, y + 40, "What to work on");
+    let ty = y + 70; if (fi) { o += scT(88, ty, scWrap(fi, SC.W - 200, 13)[0], { size: 13, c: SC.body }); ty += 30; } for (const f of fo) { o += `<rect x="88" y="${ty - 9}" width="10" height="3" fill="${SC.gold}"/>` + scT(108, ty, scWrap(f, SC.W - 220, 13)[0], { size: 13, c: SC.body }); ty += 26; } }
   return o;
 }
 
