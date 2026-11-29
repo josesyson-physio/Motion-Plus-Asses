@@ -1046,6 +1046,11 @@ details.why ul{margin:0 14px 12px;padding-left:18px;color:var(--muted);font-size
 body.campmode #tabs [data-tab="settings"],body.campmode #tabs .fab,body.campmode .ptool[data-tid="goniometer"],body.campmode .tcard:has([data-tid="goniometer"]),body.campmode [data-act="transfer"],body.campmode .campbar{display:none!important}
 .camptag{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--accent);color:#111;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle}
 header .camptag{margin-left:8px}
+.linkbar{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--accent-line);background:var(--accent-soft);width:100%;color:inherit;font:inherit}
+.linkbar small{display:block;font-size:12px;opacity:.75;font-weight:500;margin-top:2px}
+.linkbar.on{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.10)}
+.ldot{width:12px;height:12px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.25);flex:none}
+.ldot.off{background:#8a867d;box-shadow:none}
 .campgo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .campgo button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:18px;text-align:left;min-height:92px}
 .campgo button svg{width:22px;height:22px}
@@ -4291,7 +4296,7 @@ const campPinIn = id => `<input id="${id}" type="password" inputmode="numeric" a
 const campRender0 = render;
 render = function () {
   const on = campOn(); document.body.classList.toggle("campmode", on);
-  if (view.name !== "campRecv") campStopCam(); if (view.name !== "campSend") clearInterval(campTick);
+  if (view.name !== "campRecv" && view.name !== "campLink") campStopCam(); if (view.name !== "campSend") clearInterval(campTick);
   if (on && view.name !== "lock") {
     if (!campPin && view.name !== "campLock") view = { name: "campLock", args: [] };
     else if (campPin && ["today", "welcome", "settings", "library", "campSetup", "builder", "campLock"].includes(view.name)) view = { name: "camp", args: [] };
@@ -4310,13 +4315,14 @@ VIEWS.camp = () => {
   <header class="thead">${RP_MARK("rpmark hm")}<div class="grow"><div class="psub"><span class="camptag">Screening camp</span> ${esc(c.type)} · ${fmt(c.date)}</div><h1>${esc(c.name)}</h1></div>${pinKey ? `<button class="ghost headlock" data-act="lockNow" aria-label="Lock the app">${LOCK_IC}</button>` : ""}</header>
   <div class="stack">
     <div class="stats"><div class="stat">${cnum(ps.length)}<span>Patients</span></div><div class="stat">${cnum(as.filter(a => a.tid === "posture").length)}<span>Posture</span></div><div class="stat">${cnum(as.filter(a => a.tid === "gait").length)}<span>Gait</span></div></div>
+    ${linkStatusHTML()}
     <div class="campgo">
       <button class="primary" data-act="newPatient"><b>+ New camp patient</b><small>Code ${esc(nextCodePreview())}</small></button>
       <button data-act="campRecvGo">${CAMP_QR_IC}<b>Receive by QR</b><small>From another camp phone</small></button>
     </div>
     <input id="q" type="search" placeholder="Search ${ps.length} camp patients" value="${esc(q)}" aria-label="Search camp patients">
     <div class="stack" id="plist"></div>
-    <p class="note">This phone shows only camp tools. Assess with Posture or Gait, then tap Send by QR on the patient so the explaining phone receives the results for the consultation room.</p>
+    <p class="note">This phone shows only camp tools. Assess with Posture or Gait, and linked phones get every result by themselves. Without a link, tap Send by QR on the patient.</p>
     <div class="danger"><button class="link-danger" data-act="campEnd">End camp mode</button></div>
   </div>`;
   listPatients();
@@ -4354,17 +4360,18 @@ VIEWS.campLock = () => {
 function qrSVG(text) { const q = qrcode(0, "L"); q.addData(text, "Byte"); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
-async function campPack(p) {
-  const c = curCamp(), as = db.assessments.filter(a => a.pid === p.id);
-  const json = new TextEncoder().encode(JSON.stringify({ app: "MotionPlus Camp", v: 1, camp: { name: c.name, type: c.type, date: c.date }, patient: p, assessments: as }));
+function campBundle(p) { const c = curCamp(); return { app: "MotionPlus Camp", v: 1, camp: { name: c.name, type: c.type, date: c.date }, patient: p, assessments: db.assessments.filter(a => a.pid === p.id) }; }
+async function campPack(p) { return campChunks(await campSeal(campBundle(p))); }
+function campChunks(s) { const sid = Math.random().toString(36).slice(2, 7), size = 650, n = Math.ceil(s.length / size); return Array.from({ length: n }, (_, i) => `MPC1|${sid}|${i + 1}|${n}|${s.slice(i * size, (i + 1) * size)}`); }
+async function campSeal(obj) {
+  const json = new TextEncoder().encode(JSON.stringify(obj));
   let body = json, z = 0;
   if (window.CompressionStream) { try { body = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); z = 1; } catch (e) {} }
   const plain = new Uint8Array(body.length + 1); plain[0] = z; plain.set(body, 1);
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFrom(campPin, salt), plain));
   const all = new Uint8Array(28 + ct.length); all.set(salt); all.set(iv, 16); all.set(ct, 28);
-  const s = b64(all), sid = Math.random().toString(36).slice(2, 7), size = 650, n = Math.ceil(s.length / size);
-  return Array.from({ length: n }, (_, i) => `MPC1|${sid}|${i + 1}|${n}|${s.slice(i * size, (i + 1) * size)}`);
+  return b64(all);
 }
 async function campOpen(s) {
   const u = unb64(s), pt = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(16, 28) }, await keyFrom(campPin, u.slice(0, 16)), u.slice(28)));
@@ -4394,7 +4401,7 @@ VIEWS.campRecv = () => {
 };
 async function campCamStart() {
   try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    if (view.name !== "campRecv") { st.getTracks().forEach(t => t.stop()); return; }
+    if (view.name !== "campRecv" && view.name !== "campLink") { st.getTracks().forEach(t => t.stop()); return; }
     campCam = st; const v = $("#qrv"); v.srcObject = st; await v.play(); campScanLoop(v); }
   catch (e) { const s = $("#qrstat"); if (s) s.textContent = "The camera isn't available here. Use Take a photo of the code instead."; }
 }
@@ -4406,7 +4413,7 @@ async function qrRead(src, w, h) {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);
   const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" }); return r ? r.data : null;
 }
-async function campScanLoop(v) { while (campCam && view.name === "campRecv") { if (v.videoWidth) { const t = await qrRead(v, v.videoWidth, v.videoHeight); if (t && await campPart(t)) return; } await new Promise(r => setTimeout(r, 160)); } }
+async function campScanLoop(v) { while (campCam && (view.name === "campRecv" || view.name === "campLink")) { if (v.videoWidth) { const t = await qrRead(v, v.videoWidth, v.videoHeight); if (t && await campPart(t)) return; } await new Promise(r => setTimeout(r, 160)); } }
 async function campPart(t) {
   const st = $("#qrstat"), say = m => { if (st) st.textContent = m; }, m = /^MPC1\|(\w{1,8})\|(\d{1,3})\|(\d{1,3})\|([A-Za-z0-9+/=]+)$/.exec(t);
   if (!m) { say("That isn't a MotionPlus camp code."); return false; }
@@ -4416,10 +4423,10 @@ async function campPart(t) {
   const k = Object.keys(campParts.got).length;
   if (k < campParts.n) { say(`Got ${k} of ${campParts.n} codes. Keep pointing at the screen.`); return false; }
   const s = Array.from({ length: campParts.n }, (_, j) => campParts.got[j + 1]).join(""); campParts = { sid: "", got: {} };
-  try { const data = await campOpen(s); campStopCam(); campImport(data); return true; }
+  try { const data = await campOpen(s); campStopCam(); if (data && data.app === "MotionPlus Link") await linkGot(data); else campImport(data); return true; }
   catch (e) { campBad = sid; say("This code was locked with a different camp PIN. Check both phones use the same camp PIN."); hz("warn"); return false; }
 }
-function campImport(data) {
+function campImport(data, quiet) {
   if (!data || data.app !== "MotionPlus Camp") throw new Error("not camp");
   const cp = cleanPatient(data.patient, false); if (!cp) throw new Error("bad patient");
   const cid = db.settings.camp; let p = db.patients.find(x => x.code === cp.code && x.camp === cid), added = 0;
@@ -4427,8 +4434,14 @@ function campImport(data) {
   else for (const k of ["age", "sex", "dx", "notes", "rehab", "goals", "consent"]) if (cp[k] != null && cp[k] !== "") p[k] = cp[k];
   const have = new Set(db.assessments.map(a => a.id));
   for (const raw of Array.isArray(data.assessments) ? data.assessments : []) { const a = cleanAssessment(raw && { ...raw, pid: p.id });
-    if (a && !have.has(a.id) && (a.tpl || TPLMAP[a.tid])) { db.assessments.push(a); added++; } }
-  save(); hz("success"); go("patient", p.id);
+    if (!a || !(a.tpl || TPLMAP[a.tid])) continue;
+    if (!have.has(a.id)) { db.assessments.push(a); added++; }
+    else { const i = db.assessments.findIndex(x => x.id === a.id); if (JSON.stringify(db.assessments[i].values) !== JSON.stringify(a.values)) { db.assessments[i] = a; added++; } } }
+  save(); hz("success");
+  if (quiet) { linkLog.unshift({ code: p.code, at: Date.now() }); linkLog.length = Math.min(linkLog.length, 20);
+    if (added) toast(`${p.code} arrived from the assessing phone, ${added} result${added > 1 ? "s" : ""}.`);
+    if (view.name === "camp" || view.name === "patients" || (view.name === "patient" && view.args && view.args[0] === p.id)) render(); return; }
+  go("patient", p.id);
   toast(added ? `Received ${p.code} with ${added} result${added > 1 ? "s" : ""}. Open the consultation room to explain them.` : `${p.code} is already up to date on this phone.`);
 }
 document.addEventListener("change", async e => {
@@ -4482,6 +4495,97 @@ const CAMP_ACT = {
   campSend: d => { if (!campPin) return render(); go("campSend", d.id); },
   campRecvGo: () => go("campRecv"),
 };
+
+/* ---------- Linked phones ----------
+   Pair once at the start of the camp: the assessing phone shows a code, the explaining phone scans it and shows one
+   back. After that every result saved on the assessing phone reaches the explaining phone by itself, over the camp's
+   Wi-Fi or one phone's hotspot (no internet or mobile data needed). The phones talk directly with no server, and
+   every message is also locked with the camp PIN. Both apps need to stay open. */
+let links = [], linkLog = [], linkSt = null, linkWake = null; const linkSent = new Map();
+const linkOpen = () => links.filter(l => l.dc && l.dc.readyState === "open");
+function linkStatusHTML() {
+  const on = linkOpen(), send = on.some(l => l.role === "send"), recv = on.filter(l => l.role === "recv").length;
+  if (!on.length) return `<button class="linkbar" data-act="linkStart"><span class="ldot off"></span><span class="grow"><b>Link phones</b><small>Pair once with the other phone. Results then go across by themselves.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+  const last = linkLog[0], when = last ? new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? "Linked: results go to the explaining phone" : `Linked: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="linkAdd">+ Phone</button>` : ""}</div>`;
+}
+const linkCfg = { iceServers: [] };
+const iceDone = pc => new Promise(r => { if (pc.iceGatheringState === "complete") return r(); const t = setTimeout(r, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
+function linkWire(l) {
+  const dc = l.dc, buf = {};
+  dc.onopen = () => { hz("success"); keepAwake(true); toast(l.role === "send" ? "Phones linked. Results now go across by themselves." : "Phones linked. Results will arrive here."); linkSt = null; if (l.role === "send") linkSync(); go("camp"); };
+  dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast("The link to the other phone was lost. Tap Link phones to pair again."); if (view.name === "camp") render(); };
+  dc.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (!m || typeof m.k !== "string" || typeof m.d !== "string" || !(m.n > 0 && m.n < 400) || !(m.i >= 0 && m.i < m.n)) return;
+    const b = buf[m.k] || (buf[m.k] = []); b[m.i] = m.d; if (b.filter(x => x != null).length < m.n) return; delete buf[m.k];
+    try { const data = await campOpen(b.join("")); if (data && data.app === "MotionPlus Camp") campImport(data, true); } catch (err) { toast("A result arrived that this camp PIN can't open."); } };
+  l.pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(l.pc.connectionState)) { try { dc.close(); } catch (e) {} dc.onclose(); } };
+}
+async function keepAwake(on) { try { if (on && !linkWake && navigator.wakeLock) { linkWake = await navigator.wakeLock.request("screen"); linkWake.addEventListener("release", () => { linkWake = null; }); } if (!on && linkWake) { await linkWake.release(); linkWake = null; } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && linkOpen().length) keepAwake(true); });
+// Assessing phone: send every camp patient whose records changed since the last send.
+let linkBusy = false;
+async function linkSync() {
+  const outs = linkOpen().filter(l => l.role === "send"); if (linkBusy || !outs.length || !campOn() || !campPin) return; linkBusy = true;
+  try { let sent = 0;
+    for (const p of db.patients.filter(x => x.camp === db.settings.camp)) {
+      const b = campBundle(p); if (!b.assessments.length) continue;
+      const sig = JSON.stringify([p.age, p.sex, p.dx, b.assessments.map(a => [a.id, a.values])]);
+      if (outs.every(l => (l.sent || (l.sent = new Map())).get(p.id) === sig)) continue;
+      const s = await campSeal(b), k = Math.random().toString(36).slice(2, 9), size = 48000, n = Math.ceil(s.length / size);
+      for (const l of outs) { if (l.sent.get(p.id) === sig) continue; for (let i = 0; i < n; i++) l.dc.send(JSON.stringify({ k, i, n, d: s.slice(i * size, (i + 1) * size) })); l.sent.set(p.id, sig); }
+      linkLog.unshift({ code: p.code, at: Date.now() }); linkLog.length = Math.min(linkLog.length, 20); sent++;
+    }
+    if (sent && view.name === "camp") render();
+  } catch (e) {} finally { linkBusy = false; }
+}
+setInterval(() => { if (linkOpen().some(l => l.role === "send")) linkSync(); }, 2500);
+// Pairing screens.
+VIEWS.campLink = () => {
+  const st = linkSt; chrome(null); if (!st) return go("camp");
+  const head = `<header>${back("tab", 'data-tab="today"')}<h1>Link phones</h1></header>`;
+  if (st.stage === "role") { $("#app").innerHTML = `${head}<div class="stack"><p class="note">Do this once at the start of the camp. Both phones must be on the same Wi-Fi, or on one phone's hotspot (mobile data can stay off), and be in this camp with the same camp PIN.</p>
+    <div class="campgo"><button class="primary" data-act="linkRole" data-v="send"><b>This phone assesses</b><small>Posture and gait are done here</small></button><button data-act="linkRole" data-v="recv"><b>This phone explains</b><small>Consultation room and reports</small></button></div></div>`; return; }
+  if (st.stage === "wait") { $("#app").innerHTML = `${head}<div class="stack"><div class="qrbox"><div class="empty">Preparing the pairing code…</div></div></div>`; return; }
+  const show = st.stage === "show";
+  const steps = st.role === "send" ? ["Show this code to the explaining phone", "Scan the code the explaining phone shows back"] : ["Scan the code on the assessing phone", "Show this code back to the assessing phone"];
+  const k = st.role === "send" ? (show ? 0 : 1) : (show ? 1 : 0);
+  $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Step ${k + 1} of 2: ${steps[k]}</p>
+    ${show ? `<div class="qrbox" id="qrbox"></div><p class="qrstep" id="qrnote" aria-live="polite"></p>${st.role === "send" ? `<button class="primary wide" data-act="linkNext">Next: scan the code back</button>` : `<p class="note">The phones link as soon as the assessing phone scans this.</p>`}`
+      : `<div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite">Point the camera at the other phone's code.</p>
+      <label class="filebtn">${CAMP_QR_IC}<span>Take a photo of the code instead</span><input type="file" id="qrphoto" accept="image/*" capture="environment"></label>`}</div>`;
+  if (show) { const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campLink") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
+    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
+  else { campParts = { sid: "", got: {} }; campBad = ""; campCamStart(); }
+};
+// Keep only what the other phone needs from the connection details, so the code stays small.
+const sdpSlim = sdp => sdp.split(/\r?\n/).filter(x => x && !/^a=(extmap|rtcp-fb|ssrc|msid)/.test(x)).join("\r\n") + "\r\n";
+async function linkOffer() {
+  linkSt = { role: "send", stage: "wait" }; go("campLink");
+  const pc = new RTCPeerConnection(linkCfg), dc = pc.createDataChannel("motionplus", { ordered: true }), l = { role: "send", pc, dc }; linkWire(l); links.push(l);
+  await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
+  linkSt = { role: "send", stage: "show", l, parts: campChunks(await campSeal({ app: "MotionPlus Link", t: "offer", sdp: sdpSlim(pc.localDescription.sdp) })) }; go("campLink");
+}
+async function linkGot(data) {
+  const st = linkSt, say = m => { const s = $("#qrstat"); if (s) s.textContent = m; };
+  if (!st || typeof data.sdp !== "string" || data.sdp.length > 20000) return;
+  if (st.role === "recv" && data.t === "offer") {
+    linkSt = { role: "recv", stage: "wait" }; go("campLink");
+    const pc = new RTCPeerConnection(linkCfg), l = { role: "recv", pc, dc: null }; links.push(l);
+    pc.ondatachannel = e => { l.dc = e.channel; linkWire(l); if (l.dc.readyState === "open") l.dc.onopen(); };
+    await pc.setRemoteDescription({ type: "offer", sdp: data.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await iceDone(pc);
+    linkSt = { role: "recv", stage: "show", l, parts: campChunks(await campSeal({ app: "MotionPlus Link", t: "answer", sdp: sdpSlim(pc.localDescription.sdp) })) }; go("campLink");
+  } else if (st.role === "send" && data.t === "answer" && st.l) {
+    await st.l.pc.setRemoteDescription({ type: "answer", sdp: data.sdp }); say("Connecting…");
+    setTimeout(() => { if (linkSt === st && st.l.dc.readyState !== "open") say("Still connecting. Check both phones are on the same Wi-Fi or hotspot."); }, 8000);
+  } else { say(st.role === "send" ? "That's this phone's own code. Scan the code the explaining phone shows back." : "Scan the code on the assessing phone first."); campCamStart(); }
+}
+Object.assign(CAMP_ACT, {
+  linkStart: () => { if (!window.RTCPeerConnection) return toast("This browser can't link phones. Use Send by QR on each patient instead."); linkSt = { stage: "role" }; go("campLink"); },
+  linkAdd: () => { linkSt = { role: "recv", stage: "scan" }; go("campLink"); },
+  linkRole: d => { if (d.v === "send") linkOffer().catch(() => { linkSt = null; toast("The link couldn't start on this phone."); go("camp"); }); else { linkSt = { role: "recv", stage: "scan" }; go("campLink"); } },
+  linkNext: () => { if (linkSt) { linkSt.stage = "scan"; go("campLink"); } },
+});
 
 /* ---------- Real anatomy: BodyParts3D bones and muscles, with the soft tissues drawn around them ----------
    Each joint pack (assets/anatomy/<joint>-<v>.bin) holds the right-side meshes in millimetres, centred on the joint,
