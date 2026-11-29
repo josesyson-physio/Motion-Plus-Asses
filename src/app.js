@@ -150,7 +150,7 @@ function compare(t, a, p) {
 }
 function series(pid, tid) { const p = P(pid); return db.assessments.filter(a => a.pid === pid && a.tid === tid).sort(byDate).map(a => { const r = runScore(getTpl(a), a.values, p); return { date: a.date, val: r.val, max: r.max }; }).filter(x => x.val != null); }
 function chip(b) { return `<span class="chip ${b[1]}">${esc(b[0])}</span>`; }
-function nextCode() { const s = db.settings; let c; do { c = `${s.prefix || "MP"}-${String(s.next++).padStart(4, "0")}`; } while (db.patients.some(p => p.code === c)); return c; }
+function nextCode() { const s = curCamp() || db.settings; let c; do { c = `${s.prefix || "MP"}-${String(s.next++).padStart(4, "0")}`; } while (db.patients.some(p => p.code === c)); return c; }
 
 /* ---------- Claude capabilities ---------- */
 let AI = null, DL = null, AI_IMG = null, aiState = window.claude?.use ? "pending" : "outside";
@@ -214,14 +214,14 @@ VIEWS.patients = () => {
   $("#app").innerHTML = `
   ${topHead("Patients", `<button class="ghost" data-act="newPatient">+ New</button>`)}
   <div class="stack">
-    <input id="q" type="search" placeholder="Search ${db.patients.length} patients by code or diagnosis" value="${esc(q)}" aria-label="Search patients">
+    <input id="q" type="search" placeholder="Search ${db.patients.filter(inScope).length} patients by code or diagnosis" value="${esc(q)}" aria-label="Search patients">
     <div class="stack" id="plist"></div>
   </div>`;
   listPatients();
 };
 function listPatients() {
   const ql = q.toLowerCase();
-  const ps = db.patients.filter(p => (p.code + " " + p.dx).toLowerCase().includes(ql));
+  const ps = db.patients.filter(p => inScope(p) && (p.code + " " + p.dx).toLowerCase().includes(ql));
   $("#plist").innerHTML = ps.map(p => {
     const last = db.assessments.filter(a => a.pid === p.id).sort(byDate).at(-1);
     const r = last && runScore(getTpl(last), last.values, p);
@@ -248,7 +248,7 @@ VIEWS.editPatient = (id, thenTid) => {
     <div class="field"><label class="label" for="pnotes">Background notes</label><textarea id="pnotes" rows="3" placeholder="Relevant history, precautions, goals">${esc(p.notes)}</textarea></div>
   </form>`;
 };
-function nextCodePreview() { const s = db.settings; let n = s.next, c; do { c = `${s.prefix || "MP"}-${String(n++).padStart(4, "0")}`; } while (db.patients.some(p => p.code === c)); return c; }
+function nextCodePreview() { const s = curCamp() || db.settings; let n = s.next, c; do { c = `${s.prefix || "MP"}-${String(n++).padStart(4, "0")}`; } while (db.patients.some(p => p.code === c)); return c; }
 
 VIEWS.patient = id => {
   const p = P(id); if (!p) return go("today");
@@ -466,6 +466,7 @@ addEventListener("message", e => {
 /*REASON*/
 /*PILOT*/
 /*CONSULT*/
+/*CAMP*/
 /*ANAT*/
 /*NEURO*/
 /*CARDIO*/
@@ -933,6 +934,8 @@ VIEWS.settings = () => {
     <button data-act="restore">Import records</button>
     <p class="note">Importing adds patients and assessments. It never deletes what's already here.</p>
 
+    ${campSettingsHTML()}
+
     ${pilotSettingsHTML()}
 
     <h2 class="sec">About</h2>
@@ -959,7 +962,7 @@ async function doBackup() {
   const pw = $("#bpw").value, pid = $("#bscope").value; if (pw.length < 6) { toast("Choose a password of at least 6 characters."); return; }
   const pids = pid ? [pid] : db.patients.map(p => p.id);
   const as = db.assessments.filter(a => pids.includes(a.pid)), tids = new Set(as.map(a => a.tid));
-  const data = { patients: db.patients.filter(p => pids.includes(p.id)), assessments: as, reports: db.reports.filter(r => pids.includes(r.pid)), templates: pid ? db.templates.filter(t => tids.has(t.id)) : db.templates, settings: pid ? undefined : { ...db.settings } };
+  const data = { patients: db.patients.filter(p => pids.includes(p.id)), assessments: as, reports: db.reports.filter(r => pids.includes(r.pid)), templates: pid ? db.templates.filter(t => tids.has(t.id)) : db.templates, settings: pid ? undefined : { ...db.settings }, camps: campList().filter(c => !pid || P(pid).camp === c.id) };
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFrom(pw, salt), new TextEncoder().encode(JSON.stringify(data))));
   const file = JSON.stringify({ app: "MotionPlus Assess", format: 1, created: new Date().toISOString(), salt: b64(salt), iv: b64(iv), data: b64(ct) });
@@ -981,6 +984,7 @@ async function doRestore() {
   for (const a of A2.out) if (!aIds.has(a.id)) { db.assessments.push(a); na++; }
   for (const r of R2.out) if (!rIds.has(r.id)) db.reports.push(r);
   for (const t of T2.out) if (!tIds.has(t.id)) db.templates.push(t);
+  for (const c of Array.isArray(data.camps) ? data.camps : []) if (c && okId(c.id) && typeof c.salt === "string" && typeof c.ver === "string" && !campList().some(x => x.id === c.id)) campList().push({ id: c.id, name: txt(c.name).slice(0, 60) || "Camp", type: txt(c.type).slice(0, 40), date: okDate(c.date) ? c.date : today(), prefix: txt(c.prefix).replace(/[^\w-]/g, "").slice(0, 10) || "CAMP", next: Math.max(1, Math.floor(numOr(c.next) || 1)), salt: c.salt.slice(0, 64), ver: c.ver.slice(0, 64) });
   if (S2 && !db.settings.clinic) Object.assign(db.settings, { ...S2, next: Math.max(db.settings.next, S2.next) });
   const skipped = P2.skipped + A2.skipped + R2.skipped + T2.skipped;
   if (save()) { toast(`Imported ${np} patients and ${na} assessments.${skipped ? ` ${skipped} damaged record${skipped > 1 ? "s were" : " was"} left out.` : ""}`); render(); }
@@ -1054,7 +1058,7 @@ async function makePdf({ pid, aids, report, title }) {
   if (s.logo) { const h = 16, w = Math.min(34, h * (s.logoAR || 1)); try { doc.setFillColor(255, 255, 255); doc.roundedRect(W - M - w - 3, 11, w + 6, h + 6, 2, 2, "F"); doc.addImage(s.logo, "PNG", W - M - w, 14, w, w / (s.logoAR || 1)); rx = W - M - w - 9; } catch (e) {} }
   font("b"); doc.setFontSize(7.2); doc.setTextColor(...GOLD); spaced(title.toUpperCase(), rx, 17.5, 0.9, true);
   font("r"); doc.setFontSize(8.6); doc.setTextColor(236, 232, 222); doc.text(fmt(today()), rx, 23, { align: "right" });
-  const sub = [s.clinic, s.branch].filter(Boolean).join("  ·  ");
+  const campC = campOf(p), sub = campC ? `Screening camp  ·  ${campC.name}  ·  ${campC.type}` : [s.clinic, s.branch].filter(Boolean).join("  ·  ");
   if (sub) { doc.setFontSize(7.4); doc.setTextColor(160, 156, 146); doc.text(doc.splitTextToSize(pdfSafe(sub), 70)[0], rx, 28, { align: "right" }); }
   }
 
@@ -1185,7 +1189,7 @@ function cleanTpl(t) {
 function cleanPatient(p, needId = true) {
   if (!p || typeof p !== "object" || (needId && !okId(p.id)) || !txt(p.code).trim()) return null;
   const o = { code: txt(p.code).trim(), age: typeof p.age === "number" && isFinite(p.age) ? p.age : txt(p.age), sex: txt(p.sex), dx: txt(p.dx), ref: txt(p.ref), branch: txt(p.branch), notes: txt(p.notes), created: numOr(p.created) ?? Date.now() };
-  if (needId) o.id = p.id; if (p.ex === true) o.ex = true;
+  if (needId) o.id = p.id; if (p.ex === true) o.ex = true; if (okId(p.camp)) o.camp = p.camp;
   if (p.consent && okDate(p.consent.media)) o.consent = { media: p.consent.media };
   if (Array.isArray(p.goals)) o.goals = p.goals.filter(g => g && txt(g.text).trim() && okDate(g.by) && okDate(g.from) && (!g.tid || (okId(g.tid) && isFinite(g.base) && isFinite(g.target)))).slice(0, 30).map(g => ({ id: okId(g.id) ? g.id : uid(), tid: g.tid ? g.tid : "", ...(okId(g.f) ? { f: g.f } : {}), ...(g.s === "L" || g.s === "R" ? { s: g.s } : {}), ...(g.tid ? { base: +g.base, target: +g.target } : {}), hb: !!g.hb, note: txt(g.note).slice(0, 200), unit: txt(g.unit).slice(0, 12), by: g.by, from: g.from, text: txt(g.text).slice(0, 160), ...(okDate(g.met) ? { met: g.met } : {}), created: numOr(g.created) ?? Date.now() }));
   const r = p.rehab; if (r && typeof r === "object" && JOINTS[r.joint] && Array.isArray(r.phases)) o.rehab = { joint: r.joint, mech: (Array.isArray(r.mech) ? r.mech : []).filter(m => JOINTS[r.joint].mech.some(x => x.id === m)), now: Math.max(0, Math.min(3, Math.round(+r.now) || 0)), phases: r.phases.slice(0, 4).map(ph => ({ h: txt(ph?.h).slice(0, 60), wk: txt(ph?.wk).slice(0, 30), items: (Array.isArray(ph?.items) ? ph.items : []).map(x => txt(x).slice(0, 160)).filter(Boolean).slice(0, 8) })), ...(okDate(r.updated) ? { updated: r.updated } : {}) };
@@ -1294,6 +1298,7 @@ const ACT = {
   ...REASON_ACT,
   ...PILOT_ACT,
   ...CONSULT_ACT,
+  ...CAMP_ACT,
   ...ANAT_ACT,
   ...NEURO_ACT,
   ...CARDIO_ACT,
@@ -1314,7 +1319,7 @@ const ACT = {
     const age = $("#page").value; if (age !== "" && !(+age >= 0 && +age <= 120)) { toast("Enter an age between 0 and 120 years."); $("#page").focus(); return; }
     if ($("#page").validity.badInput) { toast("Enter the age as a number."); $("#page").focus(); return; }
     const vals = { code, age: $("#page").value, sex: $("#psex").value, dx: $("#pdx").value.trim(), ref: $("#pref").value.trim(), branch: $("#pbr").value.trim(), notes: $("#pnotes").value.trim() };
-    let p; if (d.id) { p = P(d.id); Object.assign(p, vals); } else { p = { id: uid(), created: Date.now(), ...vals }; if (code === nextCodePreview()) nextCode(); db.patients.unshift(p); }
+    let p; if (d.id) { p = P(d.id); Object.assign(p, vals); } else { p = { id: uid(), created: Date.now(), ...vals }; if (campOn()) p.camp = db.settings.camp; if (code === nextCodePreview()) nextCode(); db.patients.unshift(p); }
     if (!save()) return; d.id ? toast("Changes saved") : celebrate("Patient added"); d.then ? startForm(p.id, d.then) : go("patient", p.id);
   },
   delPatient: d => { const snap = { p: db.patients.slice(), a: db.assessments.slice(), r: db.reports.slice(), dr: db.draft };

@@ -204,11 +204,12 @@ function improving() {
 VIEWS.today = () => {
   chrome("today");
   const s = db.settings, ss = db.session, sx = ss && P(ss.pid) ? { s: ss, p: P(ss.pid), n: Object.keys(ss.done).length, of: ss.plan.length } : null, di = draftInfo(), due = retestsDue(), imp = improving(), wk = db.assessments.filter(a => a.date >= daysAgo(6)).length;
-  const recent = db.assessments.filter(a => P(a.pid)).sort(byDate).reverse().slice(0, 4);
+  const recent = db.assessments.filter(a => P(a.pid) && inScope(P(a.pid))).sort(byDate).reverse().slice(0, 4);
   const where = [s.mode === "solo" ? s.therapist : s.clinic, s.mode === "solo" ? "" : s.branch, new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })].filter(Boolean).map(esc).join(" · ");
   $("#app").innerHTML = `
   <header class="thead">${RP_MARK("rpmark hm")}<div class="grow"><div class="psub">${where}${navigator.onLine === false ? ' <span class="offl">Offline · saving on this device</span>' : ""}</div><h1>${greet()}</h1></div>${pinKey ? `<button class="ghost headlock" data-act="lockNow" aria-label="Lock the app">${LOCK_IC}</button>` : ""}</header>
   <div class="stack">
+    <button class="pilotbar campbar" data-act="campNew">${CAMP_IC}<span class="grow"><small>Outside the clinic</small><b>Screening camp mode</b></span><span class="chev" aria-hidden="true">›</span></button>
     ${s.pilot ? `<button class="pilotbar" data-act="feedback">${IC.msg}<span class="grow"><small>Pilot${pilotDay() ? ` · day ${pilotDay()} of 7` : ""}</small><b>Tell us what to fix</b></span><span class="chev" aria-hidden="true">›</span></button>` : ""}
     ${s.mode !== "solo" && (s.team || "").trim() ? `<button class="assessor" data-act="assessor">${IC.user}<span class="grow"><small>Assessing now</small><b>${esc(s.therapist || "Choose")}</b></span><span class="chev" aria-hidden="true">›</span></button>` : ""}
     ${sx ? `<section class="cont">
