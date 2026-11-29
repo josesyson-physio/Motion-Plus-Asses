@@ -169,6 +169,8 @@ async function saveFile(filename, data) {
     try { await dl.save({ filename, data }); toast("Saved " + filename); return true; }
     catch (e) { if (e.code === "declined") return false; if (e.code === "rate_limited") { toast("A save is already waiting for you."); return false; } }
   }
+  // Outside Claude (the website or the installed app) the browser downloads the file itself.
+  if (!window.claude?.use && downloadFile(filename, data, /\.pdf$/.test(filename) ? "application/pdf" : "application/octet-stream")) return true;
   if (/\.pdf$/.test(filename)) return previewPdf(filename, data);
   toast("This browser doesn't allow saving files from the app. Open the link in Chrome or the Claude app."); return false;
 }
@@ -581,6 +583,7 @@ Rules:
 - Interpret every score against the published cut-offs, norms and bands given in the data. State whether change between dates is clinically meaningful when a threshold is given.
 - Link impairments to activity and participation (ICF framework) and to safety risks such as falls, aspiration or self-harm where the data supports it. Flag any urgent safety item first.
 - Write in clear professional English. Short paragraphs and bullet points. No filler.
+- Write in the voice of the treating clinic ("we assessed", "we recommend"). Never mention AI, a model or an assistant. Avoid stock phrases such as "It is important to note", "Overall", "In conclusion", "comprehensive" or "holistic". Never use em dashes; use commas or full stops.
 - Format: plain text. Section headings are lines starting with "## ". Bullets are lines starting with "- ". Use **double asterisks** for key figures. No tables, no other markdown.
 
 Sections, in this order:
@@ -708,7 +711,7 @@ VIEWS.report = rid => {
     ${editingReport ? `<textarea id="repedit" rows="24" aria-label="Report text">${esc(rep.text)}</textarea><p class="note">Use “## ” for headings and “- ” for bullet points.</p>`
       : `<article class="repbody" id="repbody">${live ? (streaming.text ? md(streaming.text) : `<p class="thinking">Thinking… a full report usually takes under a minute.</p>`) : rep.text ? md(rep.text) : `<p class="empty">No report yet.</p>`}</article>`}
     ${!live && !editingReport ? `<button class="ghost" data-act="regen" data-id="${rid}">↻ ${rep.text ? "Regenerate" : "Write report"} with AI</button>` : ""}
-    <div class="watermark" aria-hidden="true"><img src="${MP_LOGO}" alt=""></div>
+    <div class="watermark" aria-hidden="true"><img src="${MP_LOCK_DARK}" alt=""></div>
   </div>`;
 };
 
@@ -996,102 +999,146 @@ async function makePdf({ pid, aids, report, title }) {
   if (!window.jspdf) await need("jspdf").catch(() => {});
   if (!window.jspdf) { toast("The PDF tool didn't load. Check the internet connection and reopen the app."); return; }
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" }), p = P(pid), s = db.settings;
-  const W = 210, M = 16, CW = W - 2 * M, INK = [22, 21, 15], MUTED = [104, 100, 88], ACC = [22, 21, 15], YEL = [255, 214, 10], GOLD = [168, 132, 0];
-  const LV = { good: [31, 122, 58], warn: [190, 95, 0], bad: [200, 38, 30], neutral: GOLD };
-  let y = 0;
-  const wm = () => { doc.saveGraphicsState(); try { doc.setGState(new doc.GState({ opacity: 0.07 })); } catch (e) {} doc.setFont("helvetica", "bold"); doc.setFontSize(54); doc.setTextColor(...GOLD);
-    doc.text("MotionPlus Physio", 34, 230, { angle: 40 }); doc.restoreGraphicsState(); };
-  const newPage = () => { doc.addPage(); wm(); y = 18; };
-  const ensure = h => { if (y + h > 280) newPage(); };
-  const text = (str, { size = 10, style = "normal", color = INK, x = M, w = CW, lh = 1.3 } = {}) => {
-    doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(...color);
-    for (const ln of doc.splitTextToSize(pdfSafe(str), w)) { ensure(size * 0.36 * lh); doc.text(ln, x, y + size * 0.3); y += size * 0.36 * lh; }
-  };
-  const rule = (c = [217, 226, 223]) => { doc.setDrawColor(...c); doc.setLineWidth(0.3); doc.line(M, y, W - M, y); };
-  wm();
-  // Header
-  doc.setFillColor(...YEL); doc.rect(0, 0, W, 4, "F");
-  y = 12; let hx = M;
-  if (s.logo) { const h = 16, w = Math.min(44, h * (s.logoAR || 1)); try { doc.addImage(s.logo, "PNG", M, y, w, w / (s.logoAR || 1)); hx = M + w + 5; } catch (e) {} }
-  else { try { doc.addImage(MP_LOGO, "JPEG", M, y - 1, 16, 17.8); hx = M + 21; } catch (e) {} }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...INK); doc.text(pdfSafe(s.clinic || "MotionPlus Physio"), hx, y + 6);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text(pdfSafe([s.branch, s.therapist && "Clinician: " + s.therapist].filter(Boolean).join("  ·  ")), hx, y + 11.5);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...INK); doc.text(pdfSafe(title.toUpperCase()), W - M, y + 6, { align: "right" });
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text(fmt(today()), W - M, y + 11.5, { align: "right" });
-  y = 34; doc.setFillColor(...YEL); doc.rect(M, y, CW, 1.2, "F"); y += 6;
-  // Patient box
+  // Report typefaces: Sora for headings and figures, Manrope for text. Falls back to Helvetica if a font can't be registered.
+  let hasFonts = true;
+  try { for (const [file, data] of Object.entries(PDF_FONTS)) doc.addFileToVFS(file, data);
+    doc.addFont("Sora-Bold.ttf", "Sora", "bold"); doc.addFont("Manrope-Regular.ttf", "Manrope", "normal"); doc.addFont("Manrope-Bold.ttf", "Manrope", "bold"); } catch (e) { hasFonts = false; }
+  const font = k => hasFonts ? doc.setFont(k === "h" ? "Sora" : "Manrope", k === "r" ? "normal" : "bold") : doc.setFont("helvetica", k === "r" ? "normal" : "bold");
+  const W = 210, H = 297, M = 18, CW = W - 2 * M;
+  const INK = [17, 17, 20], BODY = [52, 52, 58], MUTED = [118, 114, 106], GOLD = [184, 144, 47], GOLD_D = [140, 106, 30], HAIR = [228, 224, 214], PAPER = [248, 246, 240], NIGHT = [12, 12, 14];
+  const LV = { good: [[29, 120, 74], [228, 243, 234]], warn: [[176, 98, 8], [252, 239, 220]], bad: [[184, 40, 34], [250, 228, 226]], neutral: [GOLD_D, [246, 239, 220]] };
   const list = aids.map(A).filter(Boolean).sort(byDate);
-  doc.setFillColor(255, 248, 214); doc.roundedRect(M, y, CW, 17, 2, 2, "F");
-  const cell = (lbl, val, x, yy) => { doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTED); doc.text(lbl.toUpperCase(), x, yy); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(pdfSafe(val), 80)[0], x, yy + 4.6); };
-  cell("Patient code", p.code, M + 4, y + 5.5); cell("Age / sex", `${p.age} yrs / ${p.sex}`, M + 46, y + 5.5);
-  cell("Assessment dates", list.length ? (list[0].date === list.at(-1).date ? fmt(list[0].date) : `${fmt(list[0].date)} to ${fmt(list.at(-1).date)}`) : "-", M + 82, y + 5.5);
-  y += 21; text(`Diagnosis: ${p.dx || "not recorded"}${p.ref ? `   ·   Referred by: ${p.ref}` : ""}`, { size: 9, color: MUTED }); y += 3;
-  // Report
+  let y = 0;
+  // Letter-spaced caps drawn one letter at a time, so right alignment and widths are exact (gap in mm).
+  const spacedW = (t, gap) => [...t].reduce((w, ch) => w + doc.getTextWidth(ch), 0) + gap * Math.max(0, t.length - 1);
+  const spaced = (str, x, yy, gap, right) => { const t = pdfSafe(str); let cx = right ? x - spacedW(t, gap) : x; for (const ch of t) { doc.text(ch, cx, yy); cx += doc.getTextWidth(ch) + gap; } };
+  const watermark = () => { doc.saveGraphicsState(); try { doc.setGState(new doc.GState({ opacity: 0.045 })); } catch (e) {}
+    try { const w = 150; doc.addImage(MP_LOCK_LIGHT, "PNG", (W - w) / 2, 150, w, w / MP_LOCK_AR); } catch (e) {} doc.restoreGraphicsState(); };
+  const slimHead = () => { try { doc.addImage(MP_LOCK_LIGHT, "PNG", M, 10, 30, 30 / MP_LOCK_AR); } catch (e) {}
+    font("b"); doc.setFontSize(7); doc.setTextColor(...MUTED); spaced(`${title.toUpperCase()}  ·  ${p.code}`, W - M, 13.6, 0.35, true);
+    doc.setDrawColor(...HAIR); doc.setLineWidth(0.3); doc.line(M, 19, W - M, 19); };
+  const newPage = () => { doc.addPage(); watermark(); slimHead(); y = 26; };
+  const ensure = h => { if (y + h > 272) newPage(); };
+  const text = (str, { size = 9.6, k = "r", color = BODY, x = M, w = CW, lh = 1.5 } = {}) => {
+    font(k); doc.setFontSize(size); doc.setTextColor(...color);
+    for (const ln of doc.splitTextToSize(pdfSafe(str), w)) { ensure(size * 0.353 * lh); doc.text(ln, x, y + size * 0.3); y += size * 0.353 * lh; }
+  };
+  // Rich line: **bold** runs inside body text, wrapped by words.
+  const rich = (str, { size = 9.6, x = M, w = CW, lh = 1.5, color = BODY } = {}) => {
+    const parts = pdfSafe(str).split(/(\*\*[^*]+\*\*)/).filter(Boolean).flatMap(t => { const b = /^\*\*/.test(t); return t.replace(/\*\*/g, "").split(/(\s+)/).filter(Boolean).map(w => ({ w, b })); });
+    doc.setFontSize(size); const step = size * 0.353 * lh; let cx = x; ensure(step);
+    for (const t of parts) { font(t.b ? "b" : "r"); const tw = doc.getTextWidth(t.w);
+      if (/^\s+$/.test(t.w)) { if (cx > x) cx += tw; continue; }
+      if (cx + tw > x + w && cx > x) { y += step; ensure(step); cx = x; }
+      doc.setTextColor(...(t.b ? INK : color)); doc.text(t.w, cx, y + size * 0.3); cx += tw; }
+    y += step;
+  };
+  const section = label => { y += 4; ensure(16); doc.setFillColor(...GOLD); doc.rect(M, y + 0.6, 2.2, 2.2, "F");
+    font("h"); doc.setFontSize(9.5); doc.setCharSpace(0.9); doc.setTextColor(...INK); doc.text(pdfSafe(label.toUpperCase()), M + 5, y + 2.8); doc.setCharSpace(0);
+    y += 5.6; doc.setDrawColor(...HAIR); doc.setLineWidth(0.3); doc.line(M, y, W - M, y); y += 4; };
+  const pill = (label, lv, x, yy) => { const [fg, bg] = LV[lv] || LV.neutral; font("b"); doc.setFontSize(6.8);
+    const t = pdfSafe(label.toUpperCase()), w = spacedW(t, 0.25) + 5; doc.setFillColor(...bg); doc.roundedRect(x, yy - 3.4, w, 5, 2.5, 2.5, "F");
+    doc.setTextColor(...fg); spaced(t, x + 2.5, yy, 0.25); return w; };
+
+  // ---------- Cover header ----------
+  watermark();
+  doc.setFillColor(...NIGHT); doc.rect(0, 0, W, 38, "F");
+  doc.setFillColor(...GOLD); doc.rect(0, 38, W, 0.9, "F");
+  try { const lw = 58; doc.addImage(MP_LOCK_DARK, "PNG", M, 13, lw, lw / MP_LOCK_AR); } catch (e) {}
+  let rx = W - M;
+  if (s.logo) { const h = 16, w = Math.min(34, h * (s.logoAR || 1)); try { doc.setFillColor(255, 255, 255); doc.roundedRect(W - M - w - 3, 11, w + 6, h + 6, 2, 2, "F"); doc.addImage(s.logo, "PNG", W - M - w, 14, w, w / (s.logoAR || 1)); rx = W - M - w - 9; } catch (e) {} }
+  font("b"); doc.setFontSize(7.2); doc.setTextColor(...GOLD); spaced(title.toUpperCase(), rx, 17.5, 0.9, true);
+  font("r"); doc.setFontSize(8.6); doc.setTextColor(236, 232, 222); doc.text(fmt(today()), rx, 23, { align: "right" });
+  const sub = [s.clinic, s.branch].filter(Boolean).join("  ·  ");
+  if (sub) { doc.setFontSize(7.4); doc.setTextColor(160, 156, 146); doc.text(doc.splitTextToSize(pdfSafe(sub), 70)[0], rx, 28, { align: "right" }); }
+
+  // ---------- Patient strip ----------
+  y = 47; doc.setFillColor(...PAPER); doc.setDrawColor(...HAIR); doc.setLineWidth(0.3); doc.roundedRect(M, y, CW, 19, 2.5, 2.5, "FD");
+  const cell = (lbl, val, x, w) => { font("b"); doc.setFontSize(6.2); doc.setCharSpace(0.7); doc.setTextColor(...MUTED); doc.text(lbl.toUpperCase(), x, y + 6.6); doc.setCharSpace(0);
+    font("h"); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(pdfSafe(val || "-"), w)[0], x, y + 13); };
+  const dates = list.length ? (list[0].date === list.at(-1).date ? fmt(list[0].date) : `${fmt(list[0].date)} – ${fmt(list.at(-1).date)}`) : "-";
+  cell("Patient code", p.code, M + 5, 30); cell("Age / sex", `${p.age || "-"} yrs · ${p.sex || "-"}`, M + 40, 28); cell("Assessment dates", dates, M + 74, 58); cell("Clinician", s.therapist || "-", M + 134, CW - 138);
+  y += 25;
+  font("b"); doc.setFontSize(6.2); doc.setCharSpace(0.7); doc.setTextColor(...MUTED); doc.text("DIAGNOSIS", M, y); doc.setCharSpace(0); y += 1.2;
+  text(`${p.dx || "Not recorded"}${p.ref ? `   ·   Referred by ${p.ref}` : ""}`, { size: 9.4, color: INK });
+
+  // ---------- Clinical report ----------
   if (report) {
-    for (const raw of report.split("\n")) {
-      const l = raw.replace(/\*\*/g, "");
-      if (/^#{1,3}\s/.test(l)) { y += 3; ensure(14); doc.setFillColor(...YEL); doc.rect(M, y + 0.4, 2.2, 4.6, "F"); text(l.replace(/^#{1,3}\s/, "").toUpperCase(), { size: 10.5, style: "bold", color: INK, x: M + 4.5 }); y += 1; }
-      else if (/^\s*[-•]\s/.test(l)) { ensure(5); doc.setFillColor(...GOLD); doc.circle(M + 1.5, y + 1.9, 0.7, "F"); text(l.replace(/^\s*[-•]\s/, ""), { size: 9.5, x: M + 5, w: CW - 5 }); }
-      else if (l.trim()) { text(l, { size: 9.5, style: /^Clinician review required/.test(l) ? "italic" : "normal", color: /^Clinician review required/.test(l) ? MUTED : INK }); y += 1; }
+    const lines = report.split("\n").filter(l => !/Clinician review required before release/.test(l));
+    for (const raw of lines) {
+      if (/^#{1,3}\s/.test(raw)) section(raw.replace(/^#{1,3}\s/, "").replace(/\*\*/g, ""));
+      else if (/^\s*[-•]\s/.test(raw)) { ensure(6); doc.setFillColor(...GOLD); doc.rect(M + 0.8, y + 1.9, 2.2, 0.55, "F"); rich(raw.replace(/^\s*[-•]\s/, ""), { x: M + 6, w: CW - 6 }); y += 0.6; }
+      else if (raw.trim()) { rich(raw); y += 1.2; }
     }
-    y += 3;
+    // Sign-off: the treating clinician signs the report, instead of a review note.
+    y += 6; ensure(24); const sx = W - M - 70;
+    font("b"); doc.setFontSize(6.2); doc.setCharSpace(0.7); doc.setTextColor(...MUTED); doc.text("REVIEWED AND SIGNED BY", sx, y); doc.setCharSpace(0);
+    doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(sx, y + 11, W - M, y + 11);
+    font("h"); doc.setFontSize(9.5); doc.setTextColor(...INK); doc.text(pdfSafe(s.therapist || "Treating clinician"), sx, y + 15.5);
+    font("r"); doc.setFontSize(7.6); doc.setTextColor(...MUTED); doc.text(pdfSafe([s.clinic || "MotionPlus Physio", fmt(today())].join("  ·  ")), sx, y + 19.5);
+    y += 24;
   }
-  // Results
-  ensure(14); y += 2; text(report ? "Appendix: assessment results" : "Assessment results", { size: 12.5, style: "bold" }); y += 1; rule(); y += 4;
+
+  // ---------- Results ----------
+  if (report) { newPage(); }
+  section(report ? "Appendix · Assessment results" : "Assessment results");
   const charted = new Set();
   for (const a of list) {
     const t = getTpl(a), r = runScore(t, a.values, p), c = compare(t, a, p);
-    ensure(22);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...INK); doc.text(pdfSafe(t.name), M, y + 3.5);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text(pdfSafe(fmt(a.date) + (a.by ? "  ·  " + a.by : "")), W - M, y + 3.5, { align: "right" }); y += 7;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(...INK); doc.text(pdfSafe(r.txt), M, y + 5);
-    const tw = doc.getTextWidth(pdfSafe(r.txt)); doc.setFontSize(9.5); doc.setTextColor(...(LV[r.band[1]] || ACC)); doc.text(pdfSafe(r.band[0]), M + tw + 4, y + 5); y += 8.5;
-    if (c && c.d != null) text(`${c.d > 0 ? "+" : ""}${c.d}${t.unit ? " " + t.unit : ""} since ${fmt(c.prev.date)}${c.meaningful == null || c.d === 0 ? "" : c.meaningful ? " (clinically meaningful)" : " (within measurement error)"}`, { size: 9, color: c.better ? LV.good : c.better === false ? LV.bad : MUTED });
-    for (const l of r.lines) text(l, { size: 9, color: MUTED });
+    ensure(30);
+    font("h"); doc.setFontSize(11.5); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(pdfSafe(t.name), CW - 45)[0], M, y + 3.5);
+    font("r"); doc.setFontSize(8); doc.setTextColor(...MUTED); doc.text(pdfSafe(fmt(a.date) + (a.by ? "  ·  " + a.by : "")), W - M, y + 3.5, { align: "right" }); y += 8.5;
+    font("h"); doc.setFontSize(20); doc.setTextColor(...INK); const sc = pdfSafe(r.txt); doc.text(sc, M, y + 6);
+    const tw = doc.getTextWidth(sc); pill(r.band[0], r.band[1], M + tw + 4, y + 5.2); y += 10.5;
+    if (c && c.d != null) text(`${c.d > 0 ? "+" : ""}${c.d}${t.unit ? " " + t.unit : ""} since ${fmt(c.prev.date)}${c.meaningful == null || c.d === 0 ? "" : c.meaningful ? "  ·  clinically meaningful" : "  ·  within measurement error"}`, { size: 8.6, k: "b", color: c.better ? LV.good[0] : c.better === false ? LV.bad[0] : MUTED });
+    for (const l of r.lines) text(l, { size: 8.6, color: MUTED });
     const sr = series(pid, a.tid).filter(x => list.some(b => b.tid === a.tid && b.date === x.date));
-    if (sr.length > 1 && !charted.has(a.tid) && a === list.filter(b => b.tid === a.tid).at(-1)) { charted.add(a.tid); y += 2; ensure(42); pdfChart(doc, M, y, CW, 36, sr, t, { INK, MUTED, GOLD }); y += 41; }
-    // item table
+    if (sr.length > 1 && !charted.has(a.tid) && a === list.filter(b => b.tid === a.tid).at(-1)) { charted.add(a.tid); y += 2; ensure(44); pdfChart(doc, M, y, CW, 38, sr, t, { INK, MUTED, GOLD, HAIR, font }); y += 43; }
     const rows = t.fields.filter(f => f.t !== "head" && has(a.values[f.id]) && !(typeof a.values[f.id] === "object" && !Array.isArray(a.values[f.id]) && !Object.keys(a.values[f.id]).length));
-    if (rows.length) { y += 1.5;
-      for (const f of rows) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
-        const L = doc.splitTextToSize(pdfSafe(f.label), CW * 0.55), V = doc.splitTextToSize(pdfSafe(fmtVal(f, a.values[f.id])), CW * 0.42), h = Math.max(L.length, V.length) * 3.6 + 1.6;
-        ensure(h); doc.setTextColor(...INK); doc.text(L, M, y + 3); doc.setTextColor(...MUTED); doc.text(V, W - M, y + 3, { align: "right" }); y += h; doc.setDrawColor(235, 240, 238); doc.line(M, y - 0.6, W - M, y - 0.6); } }
-    if (a.notes) { y += 1.5; text("Notes: " + a.notes, { size: 9, style: "italic", color: MUTED }); }
-    y += 5;
+    if (rows.length) { y += 2;
+      rows.forEach((f, i) => { font("r"); doc.setFontSize(8.2);
+        const L = doc.splitTextToSize(pdfSafe(f.label), CW * 0.52), V = doc.splitTextToSize(pdfSafe(fmtVal(f, a.values[f.id])), CW * 0.42), h = Math.max(L.length, V.length) * 3.5 + 2.4;
+        ensure(h); if (i % 2 === 0) { doc.setFillColor(...PAPER); doc.rect(M, y, CW, h, "F"); }
+        doc.setTextColor(...BODY); doc.text(L, M + 2.5, y + 3.6); font("b"); doc.setTextColor(...INK); doc.text(V, W - M - 2.5, y + 3.6, { align: "right" }); y += h; }); }
+    if (a.notes) { y += 2; text("Notes: " + a.notes, { size: 8.6, color: MUTED }); }
+    y += 6; ensure(6); doc.setDrawColor(...HAIR); doc.setLineWidth(0.2); doc.line(M, y - 3, W - M, y - 3);
   }
   // Rehab plan from the consultation room, only once the therapist has saved one.
   if (p.rehab && JOINTS[p.rehab.joint]) { const R = p.rehab, J = JOINTS[R.joint], mech = R.mech.map(id => J.mech.find(m => m.id === id)).filter(Boolean);
-    ensure(20); y += 2; text(`Rehab plan: ${J.name}`, { size: 12.5, style: "bold" }); y += 1; rule(); y += 4;
-    if (mech.length) { text("Possible mechanism (clinical judgement, not a diagnosis)", { size: 9, style: "bold", color: MUTED }); for (const m of mech) text(`${m.h}: ${m.flow.join(" -> ")}.`, { size: 9.5 }); y += 2; }
-    R.phases.forEach((ph, i) => { ensure(14); text(`${i + 1}. ${ph.h}  (${ph.wk})${i === (R.now || 0) ? "  - current stage" : ""}`, { size: 10, style: "bold", color: i === (R.now || 0) ? INK : MUTED });
-      for (const it of ph.items) { ensure(5); doc.setFillColor(...GOLD); doc.circle(M + 2.5, y + 1.9, 0.7, "F"); text(it, { size: 9.5, x: M + 6, w: CW - 6 }); } y += 2; });
+    section(`Rehab plan · ${J.name}`);
+    if (mech.length) { text("Possible mechanism (clinical judgement, not a diagnosis)", { size: 8.6, k: "b", color: MUTED }); for (const m of mech) text(`${m.h}: ${m.flow.join(" -> ")}.`, { size: 9.4 }); y += 2; }
+    R.phases.forEach((ph, i) => { ensure(14); text(`${i + 1}. ${ph.h}  (${ph.wk})${i === (R.now || 0) ? "  ·  current stage" : ""}`, { size: 9.8, k: "h", color: i === (R.now || 0) ? INK : MUTED });
+      for (const it of ph.items) { ensure(5); doc.setFillColor(...GOLD); doc.rect(M + 1.8, y + 1.9, 2.2, 0.55, "F"); text(it, { size: 9.4, x: M + 7, w: CW - 7 }); } y += 2; });
   }
-  // Footer
+  // ---------- Footer on every page ----------
   const n = doc.getNumberOfPages();
-  // Clinic contact line above the footer rule, only when at least one contact field is filled; shrinks, then shortens, to fit one line.
   const contact = pdfSafe([s.phone && "Tel " + s.phone, s.email, s.address].map(x => String(x || "").replace(/\s+/g, " ").trim()).filter(x => x && x !== "Tel").join("  ·  "));
   let cSize = 7, cLine = contact;
-  if (contact) { doc.setFont("helvetica", "normal"); doc.setFontSize(cSize); while (cSize > 5.5 && doc.getTextWidth(contact) > CW) doc.setFontSize(cSize -= 0.5);
+  if (contact) { font("r"); doc.setFontSize(cSize); while (cSize > 5.5 && doc.getTextWidth(contact) > CW) doc.setFontSize(cSize -= 0.5);
     if (doc.getTextWidth(contact) > CW) { while (cLine.length > 1 && doc.getTextWidth(cLine + "...") > CW) cLine = cLine.slice(0, -1); cLine = cLine.trimEnd() + "..."; } }
-  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(217, 226, 223); doc.line(M, 287, W - M, 287); try { doc.addImage(JC_SIG, "PNG", W - 13, 289.5, 9, 5.96); } catch (e) {} doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
-    doc.text(pdfSafe(`MotionPlus Physio  ·  ${p.code}  ·  Confidential clinical record`), M, 291); doc.text(`Page ${i} of ${n}`, W - M, 291, { align: "right" });
-    if (contact) { doc.setFontSize(cSize); doc.text(cLine, W / 2, 285, { align: "center" }); } }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...HAIR); doc.setLineWidth(0.3); doc.line(M, 284, W - M, 284);
+    try { doc.addImage(JC_SIG, "PNG", W - 13, 289.5, 9, 5.96); } catch (e) {}
+    font("b"); doc.setFontSize(6.6); doc.setCharSpace(0.5); doc.setTextColor(...MUTED); doc.text(pdfSafe(`MOTIONPLUS PHYSIO  ·  ${p.code}  ·  CONFIDENTIAL CLINICAL RECORD`), M, 289); doc.setCharSpace(0);
+    font("r"); doc.setFontSize(7); doc.text(`${i} / ${n}`, W - M, 289, { align: "right" });
+    if (contact) { doc.setFontSize(cSize); doc.text(cLine, M, 293); } }
   // Carry the results inside the PDF so this report can be uploaded again later for comparison (see importReport).
   const { notes, ...pd } = p, payload = { app: "MotionPlus Assess", format: 1, patient: pd, assessments: aids.map(A).filter(Boolean) };
-  doc.setProperties({ title: pdfSafe(`${title} ${p.code}`), subject: "MotionPlus Pro report", creator: "MotionPlus Pro", keywords: "MPA1:" + b64(new TextEncoder().encode(JSON.stringify(payload))) });
+  doc.setProperties({ title: pdfSafe(`${title} ${p.code}`), subject: "MotionPlus Physio clinical report", author: pdfSafe(s.therapist || s.clinic || "MotionPlus Physio"), creator: "MotionPlus Pro", keywords: "MPA1:" + b64(new TextEncoder().encode(JSON.stringify(payload))) });
   await saveFile(`${p.code}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.pdf`, doc.output("blob"));
 }
 function pdfChart(doc, x, y, w, h, s, t, C) {
   const [lo, hi] = chartRange(s, t);
-  const L = x + 10, R = x + w - 4, T = y + 3, B = y + h - 6;
+  const L = x + 11, R = x + w - 6, T = y + 4, B = y + h - 7;
   const px = i => L + (s.length === 1 ? 0 : i * (R - L) / (s.length - 1)), py = v => T + (hi - v) * (B - T) / (hi - lo);
-  doc.setFontSize(7); doc.setFont("helvetica", "normal"); doc.setTextColor(...C.MUTED); doc.setDrawColor(225, 232, 230); doc.setLineWidth(0.2);
-  for (const v of [lo, (lo + hi) / 2, hi]) { doc.line(L, py(v), R, py(v)); doc.text(String(Math.round(v * 10) / 10), L - 2, py(v) + 1, { align: "right" }); }
-  doc.setDrawColor(...C.GOLD); doc.setLineWidth(0.8);
+  doc.setFillColor(250, 249, 245); doc.roundedRect(x, y, w, h, 2.5, 2.5, "F");
+  C.font("r"); doc.setFontSize(6.8); doc.setTextColor(...C.MUTED); doc.setDrawColor(...C.HAIR); doc.setLineWidth(0.2);
+  for (const v of [lo, (lo + hi) / 2, hi]) { doc.line(L, py(v), R, py(v)); doc.text(String(Math.round(v * 10) / 10), L - 2.5, py(v) + 1, { align: "right" }); }
+  doc.setDrawColor(...C.GOLD); doc.setLineWidth(0.9);
   for (let i = 1; i < s.length; i++) doc.line(px(i - 1), py(s[i - 1].val), px(i), py(s[i].val));
-  doc.setFillColor(...C.GOLD);
-  s.forEach((p, i) => { doc.circle(px(i), py(p.val), i === s.length - 1 ? 1.2 : 0.8, "F"); doc.setTextColor(...C.MUTED); doc.text(fmtShort(p.date), px(i), B + 4.5, { align: i === 0 ? "left" : i === s.length - 1 ? "right" : "center" }); });
-  doc.setFont("helvetica", "bold"); doc.setTextColor(...C.INK); doc.text(String(s.at(-1).val), px(s.length - 1) - 2, py(s.at(-1).val) - 2, { align: "right" });
+  s.forEach((p, i) => { const last = i === s.length - 1; doc.setFillColor(255, 255, 255); doc.setDrawColor(...C.GOLD); doc.setLineWidth(0.6); doc.circle(px(i), py(p.val), last ? 1.5 : 1, "FD");
+    if (last) { doc.setFillColor(...C.GOLD); doc.circle(px(i), py(p.val), 0.7, "F"); }
+    doc.setTextColor(...C.MUTED); doc.text(fmtShort(p.date), px(i), B + 5, { align: i === 0 ? "left" : last ? "right" : "center" }); });
+  C.font("h"); doc.setFontSize(8.5); doc.setTextColor(...C.INK); doc.text(String(s.at(-1).val), px(s.length - 1) - 2.5, py(s.at(-1).val) - 2.5, { align: "right" });
 }
 
 /* ---------- Events ---------- */
