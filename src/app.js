@@ -457,7 +457,7 @@ addEventListener("message", e => {
   const m = e.data || {}, to = location.origin === "null" ? "*" : location.origin;
   if (m.type === "mp-ready") f.contentWindow.postMessage(toolInit(), to);
   else if (m.type === "mp-shown") { toolCtx.shown = true; $("#tload")?.classList.add("done"); }
-  else if (m.type === "mp-store" && (m.key === "mp.norms" || m.key === "mp.gaitNorms") && typeof m.value === "string" && m.value.length < 50000) { db.toolStore = { ...(db.toolStore || {}), [m.key]: m.value }; save(); }
+  else if (m.type === "mp-store" && (m.key === "mp.norms" || m.key === "mp.gaitNorms" || m.key === "mp.privacy") && typeof m.value === "string" && m.value.length < 50000) { db.toolStore = { ...(db.toolStore || {}), [m.key]: m.value }; save(); }
   else if (m.type === "mp-result") toolSaved(m);
 });
 

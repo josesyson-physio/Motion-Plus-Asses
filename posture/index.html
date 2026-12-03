@@ -262,6 +262,39 @@ details summary{cursor:pointer;font-weight:600}
 .eb-txt span{color:var(--muted);font-size:.85rem}
 .eb-in .btn.primary{min-height:46px;padding-inline:18px;flex:none}
 @media (max-width:420px){.eb-txt span{display:none}}
+
+/* confidence, clothing, extra screens, risk map, symmetry, timed tests */
+.qlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin:6px 0}
+.qlegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid transparent}
+.qlegend i.ck{background:transparent!important;border-style:dashed}
+.qwarn{background:var(--train-bg);color:var(--train-ink);border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0}
+#viewStrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0 4px}
+.vs{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--surface-2);display:grid;gap:2px}
+.vs b{font-size:13px}.vs small{font-size:11.5px;color:var(--muted)}
+.vs.on{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}.vs.on b{color:var(--ok-ink)}
+.clothrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0 4px}
+.clothtip{background:var(--surface-2);border-left:3px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink);margin:6px 0}
+.chip.s-est{background:var(--surface-2);color:var(--muted);border:1px dashed var(--muted)}
+tr.estrow td{color:var(--muted)}tr.estrow td.num{font-style:italic;white-space:nowrap}
+.riskwrap{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:14px;align-items:start}
+@media (max-width:560px){.riskwrap{grid-template-columns:1fr}.riskwrap .svgbox{max-width:200px;margin:auto}}
+.risklist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.risklist li{border-left:4px solid var(--line);padding:6px 10px;background:var(--surface-2);border-radius:8px}
+.risklist li.st-treat{border-color:var(--treat)}.risklist li.st-train{border-color:var(--train)}.risklist li.st-ok{border-color:var(--ok)}
+.risklist li b{font-size:14px;margin-right:8px}.risklist li p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.symhead{display:flex;align-items:baseline;gap:6px;margin-bottom:8px}.symhead b{font-size:44px;line-height:1;font-family:var(--f-display,inherit)}.symhead span{color:var(--muted)}
+.symrow{display:grid;grid-template-columns:minmax(110px,40%) 1fr 34px;gap:10px;align-items:center;font-size:13px;margin:5px 0}
+.symrow i{height:8px;border-radius:6px;background:var(--surface-2);overflow:hidden;display:block}.symrow i b{display:block;height:100%;border-radius:6px}
+.symrow .num{text-align:right}
+.tcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px;background:var(--surface-2)}
+.tcard h3{margin:0}
+.tbig{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.tbig b{font-size:38px;line-height:1;font-family:var(--f-display,inherit);color:var(--accent)}.tbig span{color:var(--muted)}.tbig small{flex-basis:100%;color:var(--muted)}
+.tclock{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--surface);font:700 34px/1 var(--f-display,system-ui);padding:12px 22px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
+:root[data-embed] .tclock{background:var(--accent);color:var(--accent-ink)}
+.xbtn{border:0;background:transparent;color:inherit;font-size:15px;line-height:1;margin-left:6px;padding:0 2px;cursor:pointer;opacity:.7}.xbtn:hover{opacity:1}
+:root[data-privacy=body] #liveVid,:root[data-privacy=stick] #liveVid{filter:blur(18px) saturate(.6)}
+:root[data-privacy=body] .gstage video{filter:blur(14px)}
+:root[data-privacy=stick] .gstage video{visibility:hidden}
 </style>
 
 <div class="gate" id="gate" hidden>
@@ -372,7 +405,7 @@ details summary{cursor:pointer;font-weight:600}
       <div class="grid2">
         <ul class="checklist">
           <li>Plain, light wall with no clutter behind the patient.</li>
-          <li>Shorts and fitted top, barefoot, hair clear of ears and neck.</li>
+          <li>Shorts and fitted top, barefoot, hair clear of ears and neck. In a saree, skirt or loose clothing, choose it below: hidden points are then marked estimated (≈) and not scored.</li>
           <li>Phone or tablet upright at hip height, about 3 m away, whole body from head to feet in frame.</li>
           <li>Stand relaxed, feet hip-width, arms by the side, eyes level.</li>
         </ul>
@@ -386,6 +419,8 @@ details summary{cursor:pointer;font-weight:600}
           </ul>
         </div>
       </div>
+      <div id="clothCap"></div>
+      <div id="viewStrip"></div>
       <p class="note">Detection runs on this device. Faces are pixelated on screen and photos never leave the device or appear in reports.</p>
       <div class="row"><button class="btn primary" id="guidedAll">Guided capture, all 4 views</button><label class="row" style="gap:6px"><input type="checkbox" id="showPhoto" checked style="width:auto"> Show photo behind points</label></div>
       <p class="note">The live guide shows a skeleton over the camera, checks framing, distance, facing direction, phone tilt and stillness, then takes the photo by itself and moves on to the next view.</p>
@@ -397,6 +432,8 @@ details summary{cursor:pointer;font-weight:600}
       <div class="thumbs" id="projGrid"></div>
     </div>
     <div class="grid4" id="capGrid"></div>
+    <div class="panel"><h2>Extra screens <small class="note">optional</small></h2><p class="note">Foot alignment from behind, arch height from the inside of each foot, and Adam's forward bend for scoliosis screening. Each takes one photo and a few points.</p></div>
+    <div class="grid4" id="extraGrid"></div>
   </section>
 
   <!-- 3 ANALYSIS -->
@@ -419,6 +456,10 @@ details summary{cursor:pointer;font-weight:600}
     <div class="grid2">
       <div class="panel"><h3>Region scores</h3><div class="svgbox" id="radar"></div><p class="note" id="radarNote"></p></div>
       <div class="panel"><h3>Left vs right</h3><div class="svgbox" id="asym"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h3>Risk areas</h3><div class="riskwrap"><div class="svgbox" id="riskmap"></div><ol class="risklist" id="risklist"></ol></div></div>
+      <div class="panel"><h3>Symmetry</h3><div id="symm"></div></div>
     </div>
     <div class="panel"><h3>Alignment figures</h3><div class="figs" id="figs"></div></div>
     <div class="panel" id="comparePanel" hidden><h3>Before and after</h3><div id="compare"></div></div>
@@ -452,11 +493,13 @@ details summary{cursor:pointer;font-weight:600}
           <li><b>Record in app</b> is the most reliable way: the app films and tracks the walk itself. Phone camera and gallery videos work too; 1080p is best, as 4K or "High efficiency" clips may not open on every phone.</li>
         </ul>
         <div>
-          <p class="note"><b>What is measured.</b> Side view: cadence, step length and timing, stance phase, knee and hip motion, trunk lean. Back view: pelvic drop, dynamic knee valgus, trunk side lean and step width.</p>
+          <p class="note"><b>What is measured.</b> Side view: cadence, step length and timing, stance phase, knee and hip motion, foot strike, arm swing, trunk lean. Back view: pelvic drop, dynamic knee valgus, trunk side lean and step width.</p>
           <p class="note">Video is processed on this device and is not saved. Only the measured points go into the session file.</p>
         </div>
       </div>
+      <div id="clothGait"></div>
     </div>
+    <div class="panel" id="timedPanel"></div>
     <div class="grid2" id="gaitCaps"></div>
     <div class="grid2">
       <div class="panel">
@@ -469,6 +512,7 @@ details summary{cursor:pointer;font-weight:600}
       </div>
       <div class="panel"><h3>Knee flexion through the stride</h3><div class="svgbox" id="gKnee"></div><p class="note">Shaded band: typical adult knee motion. Stance is the first 60% of the stride, swing the last 40%.</p></div>
     </div>
+    <div class="panel"><h3>Hip flexion and extension through the stride</h3><div class="svgbox" id="gHip" style="max-width:560px;margin:0 auto"></div><p class="note">Shaded band: typical adult hip motion, flexion up, extension below zero. Low extension at 50 to 60% of the stride means a short push-off.</p></div>
     <div class="grid2">
       <div class="panel"><h3>Pelvic control from behind</h3><div class="svgbox" id="gPelvis"></div></div>
       <div class="panel"><h3>Left vs right</h3><div class="svgbox" id="gSym"></div></div>
@@ -601,6 +645,11 @@ const DEFAULT_NORMS = {
   kyphosis:{label:'Thoracic kyphosis',unit:'°',lo:20,hi:45,m:10},
   lordosis:{label:'Lumbar lordosis',unit:'°',lo:40,hi:60,m:10},
   pelvicTilt:{label:'Pelvic tilt (anterior +)',unit:'°',lo:4,hi:15,m:5},
+  headFwdCm:{label:'Forward head distance',unit:' cm',n:3,m:6},
+  cva:{label:'Craniovertebral angle',unit:'°',lo:48,hi:70,m:6},
+  rearfoot:{label:'Rearfoot angle (valgus +)',unit:'°',lo:-2,hi:5,m:4},
+  arch:{label:'Arch height index',unit:'%',lo:31,hi:37,m:3},
+  atr:{label:"Trunk rotation in forward bend (Adam's)",unit:'°',n:5,m:7},
 };
 const METRICS = {
   headTilt:{norm:'headTilt',plane:'frontal'}, headShift:{norm:'headShift',plane:'frontal'},
@@ -615,14 +664,18 @@ const METRICS = {
   kneeSagR:{norm:'kneeSag',plane:'sag',label:'Right knee sagittal angle'},
   shankIncl:{norm:'shankIncl',plane:'sag'},
   kyphosis:{norm:'kyphosis',plane:'sag'}, lordosis:{norm:'lordosis',plane:'sag'}, pelvicTilt:{norm:'pelvicTilt',plane:'sag'},
+  headFwdCm:{norm:'headFwdCm',plane:'sag'}, cva:{norm:'cva',plane:'sag'},
+  rearfootL:{norm:'rearfoot',plane:'extra',label:'Left rearfoot angle (valgus +)'}, rearfootR:{norm:'rearfoot',plane:'extra',label:'Right rearfoot angle (valgus +)'},
+  archL:{norm:'arch',plane:'extra',label:'Left arch height index'}, archR:{norm:'arch',plane:'extra',label:'Right arch height index'},
+  atr:{norm:'atr',plane:'extra'},
 };
 const REGIONS = [
-  {k:'head',short:'Head & neck',label:'Head & neck',metrics:['headTilt','headShift','fwdHead','earPlumb']},
+  {k:'head',short:'Head & neck',label:'Head & neck',metrics:['headTilt','headShift','fwdHead','headFwdCm','cva','earPlumb']},
   {k:'shoulder',short:'Shoulders',label:'Shoulders & upper back',metrics:['shoulderLevel','shoulderPlumb']},
-  {k:'trunk',short:'Trunk',label:'Trunk & spine',metrics:['trunkShift','trunkIncl','kyphosis','lordosis']},
+  {k:'trunk',short:'Trunk',label:'Trunk & spine',metrics:['trunkShift','trunkIncl','kyphosis','lordosis','atr']},
   {k:'pelvis',short:'Pelvis & hips',label:'Pelvis & hips',metrics:['pelvicLevel','hipPlumb','pelvicTilt']},
   {k:'knee',short:'Knees',label:'Knees',metrics:['kneeFrontL','kneeFrontR','kneeSagL','kneeSagR','kneePlumb']},
-  {k:'ankle',short:'Ankles & feet',label:'Ankles & feet',metrics:['shankIncl']},
+  {k:'ankle',short:'Ankles & feet',label:'Ankles & feet',metrics:['shankIncl','rearfootL','rearfootR','archL','archR']},
 ];
 const EX = {
   fwdHead:['Chin tuck for deep neck flexors, lying then sitting: 10 × 10 s hold','Thoracic extension over foam roller: 2 × 10 slow reps','Doorway pectoral stretch: 3 × 30 s each side'],
@@ -647,6 +700,9 @@ const EX = {
   lordDown:['Prone press-up: 2 × 10','Cat-camel, emphasise the lumbar arch: 2 × 10','Hip hinge with neutral lumbar curve: 3 × 10'],
   tiltAnt:['Half-kneeling hip flexor stretch: 3 × 30 s each side','Glute bridge with posterior tilt: 3 × 12','Dead bug: 3 × 8 each side'],
   tiltPost:['Hamstring stretch in supine: 3 × 30 s each side','Quadruped rocking with lumbar arch: 2 × 10','Standing hip hinge drill: 3 × 10'],
+  scolio:['Refer for a spinal review if the rotation is 7° or more','Self-elongation (grow tall) with mirror feedback: 5 × 30 s','Side plank on the weaker side: 3 × 20 s'],
+  pronation:['Short-foot arch doming: 3 × 10, 5 s hold','Single-leg calf raise keeping the heel central: 3 × 12','Towel scrunch with the toes: 3 × 1 min'],
+  highArch:['Calf and plantar fascia stretch: 3 × 30 s each','Ankle eversion with band: 3 × 15','Rolling the sole over a ball: 2 × 60 s'],
 };
 const SPINE = ['C7','T7','T12','L3','PSIS','ASIS'];
 const SPINE_NAMES = {C7:'C7',T7:'thoracic apex',T12:'T12',L3:'lumbar apex',PSIS:'PSIS',ASIS:'ASIS'};
@@ -669,13 +725,212 @@ function spineMetrics(v,s,P){
   const k=curveAngle(Sp.C7,Sp.T7,Sp.T12,post), l=curveAngle(Sp.T12,Sp.L3,Sp.PSIS,post);
   const kv = k.bulge>=0? k.v : -k.v, lv = l.bulge<=0? l.v : -l.v;
   const tilt = deg(Math.atan2(Sp.ASIS.y-Sp.PSIS.y, Math.abs(Sp.ASIS.x-Sp.PSIS.x)||1));
-  return {kyphosis:{v:kv,signed:kv}, lordosis:{v:lv,signed:lv}, pelvicTilt:{v:tilt,signed:tilt,dir:tilt>=0?'anterior':'posterior'}};
+  const ear=P[s+'Ear'], cva = ear ? deg(Math.atan2(Sp.C7.y-ear.y, (ear.x-Sp.C7.x)*f)) : null;
+  return {kyphosis:{v:kv,signed:kv,q:'sure'}, lordosis:{v:lv,signed:lv,q:'sure'}, pelvicTilt:{v:tilt,signed:tilt,dir:tilt>=0?'anterior':'posterior',q:'sure'},
+    ...(cva!=null?{cva:{v:cva,signed:cva,q:QRANK[pointQ(v,s+'Ear')]>=2?'sure':pointQ(v,s+'Ear')}}:{})};
+}
+
+
+/* ---------------- clothing, point confidence and markers ----------------
+   A saree, long skirt or loose trousers hide the hips and knees (a saree or long skirt often the ankles too, and the
+   pallu usually covers the left shoulder), so the pose model can only guess those points. A guessed point never feeds
+   a scored number: measures that depend on it are shown as estimated (≈) and left out of the score until the clinician
+   confirms the point (after palpating it) or a coloured sticker marks it. Unclear points leave their measures out. */
+const CLOTHING = {
+  fitted:{label:'Fitted clothing or shorts', short:'Fitted', cover:[]},
+  saree:{label:'Saree', short:'Saree', cover:['Hip','Knee','Ank','lSh'], tip:'Pin the pallu at the shoulder so both shoulders and the waist show, and tuck the pleats or lift the hem 5 cm so the ankles show. Palpate ASIS, patella and the ankle bones and put stickers over the fabric, or confirm each covered point by hand.'},
+  skirt:{label:'Lehenga or long skirt', short:'Long skirt', cover:['Hip','Knee','Ank'], tip:'Lift the hem a little so the ankles show, then palpate and mark ASIS and the knees, or confirm each covered point by hand.'},
+  loose:{label:'Salwar, dhoti, lungi or loose trousers', short:'Loose trousers', cover:['Hip','Knee'], tip:'Roll the hem above the ankle if possible. Palpate and mark ASIS and the knees, or confirm each covered point by hand.'},
+  robe:{label:'Abaya, burqa or full-length robe', short:'Full-length robe', cover:['Sh','Elb','Hip','Knee','Ank'], tip:'Only the head and feet can be trusted. Use stickers on palpated landmarks, or confirm each covered point by hand.'},
+};
+const MARKERS = {none:'No stickers', green:'Green stickers', pink:'Pink stickers', orange:'Orange stickers', blue:'Blue stickers'};
+const clothing = () => CLOTHING[S.patient.clothing] ? S.patient.clothing : 'fitted';
+const markerColour = () => MARKERS[S.patient.markers] && S.patient.markers!=='none' ? S.patient.markers : null;
+function covered(key){ const c=CLOTHING[clothing()].cover; return c.includes(key) || c.includes(key.slice(1)); }
+// Quality of one point: sure (confirmed by the clinician or a sticker), good, est (estimated) or low (unclear).
+function pointQ(v,key){
+  const q=v?.q?.[key]; if (q==='fixed'||q==='marker') return 'sure';
+  let r;
+  if (!v?.vis) r = 'good';            // the example patient and sessions saved before confidence was recorded
+  else { const vis=v.vis[key]??1; r = vis>=0.8?'good':vis>=0.5?'est':'low'; }
+  const sp=v?.spread?.[key]; if (sp!=null){ if (sp>0.03) r='low'; else if (sp>0.012 && r==='good') r='est'; }
+  if (covered(key) && r==='good') r='est';
+  return r;
+}
+const QRANK={low:0,est:1,good:2,sure:3};
+const worstQ = qs => qs.reduce((a,b)=>QRANK[b]<QRANK[a]?b:a,'sure');
+const bestQ = qs => qs.reduce((a,b)=>QRANK[b]>QRANK[a]?b:a,'low');
+const QCOL = {sure:'#34c77b', good:'#34c77b', est:'#f2b134', low:'#ef5350'};
+// Which landmarks each measure depends on. Sagittal entries are suffixes, prefixed with the side in use.
+const MDEPS = {
+  headTilt:['lEar','rEar'], headShift:['lEar','rEar','lAnk','rAnk'], shoulderLevel:['lSh','rSh'], trunkShift:['lSh','rSh','lAnk','rAnk'],
+  pelvicLevel:['lHip','rHip'], kneeFrontL:['lHip','lKnee','lAnk'], kneeFrontR:['rHip','rKnee','rAnk'],
+  fwdHead:['Ear','Sh'], headFwdCm:['Ear','Sh'], earPlumb:['Ear','Ank'], shoulderPlumb:['Sh','Ank'], hipPlumb:['Hip','Ank'], kneePlumb:['Knee','Ank'],
+  trunkIncl:['Sh','Hip'], kneeSag:['Hip','Knee','Ank'], shankIncl:['Knee','Ank'],
+};
+const PEL = {ant:['ASIS_L','ASIS_R'], post:['PSIS_L','PSIS_R']};
+const PEL_NAMES = {ASIS_L:'left ASIS', ASIS_R:'right ASIS', PSIS_L:'left PSIS', PSIS_R:'right PSIS'};
+// Default pelvis marker positions, from the detected hips; the clinician drags them onto the palpated points.
+function pelDefaults(k,P){
+  const m=mid(P.lHip,P.rHip), hw=dist(P.lHip,P.rHip)||40, H=Math.abs(mid(P.lAnk,P.rAnk).y-mid(P.lEar,P.rEar).y)||400, o={};
+  for (const [s,name] of k==='ant'?[['l','ASIS_L'],['r','ASIS_R']]:[['l','PSIS_L'],['r','PSIS_R']]){ const h=P[s+'Hip'], ux=Math.sign(h.x-m.x)||1;
+    o[name] = k==='ant' ? {x:h.x+ux*hw*0.22, y:h.y-H*0.055} : {x:h.x-ux*hw*0.22, y:h.y-H*0.06}; }
+  return o;
+}
+// Points the analysis uses: a visible heel stands in for an ankle hidden under a hem, and palpated ASIS points give the
+// hip joint centres (Bell's method: 14% of the ASIS width inward, 30% down).
+function effView(k){
+  const v=S.views[k]; if(!v?.pts) return null; const vw=VIEWS.find(q=>q.k===k);
+  const P={...v.pts}, Q={}; for (const key of Object.keys(P)) Q[key]=pointQ(v,key);
+  if (vw.plane==='frontal'){
+    for (const s of ['l','r']){ const A=s+'Ank', He=s+'Heel'; if (P[He] && QRANK[Q[A]]<2 && QRANK[Q[He]]>=2){ P[A]={x:P[He].x,y:Math.min(P[A].y,P[He].y)}; Q[A]=Q[He]; } }
+    const pl=v.pel;
+    if (k==='ant' && pl?.confirmed && pl.ASIS_L && pl.ASIS_R){ const iad=dist(pl.ASIS_L,pl.ASIS_R), m=mid(pl.ASIS_L,pl.ASIS_R);
+      for (const [s,a] of [['l',pl.ASIS_L],['r',pl.ASIS_R]]) if (Q[s+'Hip']!=='sure' || v.q?.[s+'Hip']==='marker'){ P[s+'Hip']={x:a.x+(m.x-a.x)*0.28, y:a.y+0.30*iad}; Q[s+'Hip']='sure'; } }
+  } else { const s=vw.s, A=s+'Ank', He=s+'Heel', T=s+'Toe';
+    if (P[He]&&P[T] && QRANK[Q[A]]<2 && QRANK[worstQ([Q[He],Q[T]])]>=2){ P[A]={x:P[He].x+0.27*(P[T].x-P[He].x), y:P[A].y}; Q[A]=worstQ([Q[He],Q[T]]); } }
+  return {v,P,Q,vw};
+}
+function tagQ(m,e){
+  const s=e.vw.s;
+  for (const key of Object.keys(m)){ if (key[0]==='_'||!m[key]||typeof m[key]!=='object') continue; const d=MDEPS[key]; if(!d) continue;
+    m[key].q = worstQ(d.map(x=>e.Q[s&&!/^[lr][A-Z]/.test(x)?s+x:x]||'good'));
+    m[key].weak = d.map(x=>s&&!/^[lr][A-Z]/.test(x)?s+x:x).filter(x=>QRANK[e.Q[x]||'good']<2); }
+  return m;
+}
+const whyQ = (v,key) => covered(key) && pointQ(v,key)!=='low' ? `covered by ${CLOTHING[clothing()].short.toLowerCase()}` : (v?.spread?.[key]>0.012 ? 'moved between shots' : 'not clearly visible');
+const pName = k => PEL_NAMES[k] || nice(k);
+
+/* sticker detection: colour blobs near where each landmark should be */
+function markerHit(r,g,b,col){
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn, v=mx/255, s=mx?d/mx:0; if (d<18) return false;
+  let h = mx===r ? ((g-b)/d)%6 : mx===g ? (b-r)/d+2 : (r-g)/d+4; h*=60; if (h<0) h+=360;
+  if (col==='green') return h>=75&&h<=165&&s>=0.42&&v>=0.3;
+  if (col==='pink') return h>=295&&h<=350&&s>=0.38&&v>=0.4;
+  if (col==='orange') return h>=12&&h<=38&&s>=0.7&&v>=0.55;
+  if (col==='blue') return h>=190&&h<=250&&s>=0.5&&v>=0.3;
+  return false;
+}
+function findBlobs(src,col,bodyH){
+  const sc=Math.min(1,700/Math.max(src.width,src.height)), W=Math.max(1,Math.round(src.width*sc)), H=Math.max(1,Math.round(src.height*sc));
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data, mask=new Uint8Array(W*H);
+  for (let i=0,j=0;j<W*H;i+=4,j++) if (markerHit(d[i],d[i+1],d[i+2],col)) mask[j]=1;
+  const bh=bodyH*sc, minA=Math.max(4,(bh*0.0035)**2*3), maxA=(bh*0.025)**2*3.2, out=[], stack=[];
+  for (let j=0;j<W*H;j++){ if (mask[j]!==1) continue; let n=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0; mask[j]=2; stack.push(j);
+    while (stack.length){ const q=stack.pop(), qx=q%W, qy=(q-qx)/W; n++; sx+=qx; sy+=qy; if(qx<x0)x0=qx; if(qx>x1)x1=qx; if(qy<y0)y0=qy; if(qy>y1)y1=qy;
+      for (const nb of [q-1,q+1,q-W,q+W]) if (nb>=0&&nb<W*H&&mask[nb]===1&&Math.abs((nb%W)-qx)<=1){ mask[nb]=2; stack.push(nb); } }
+    const bw=x1-x0+1, bhh=y1-y0+1, asp=bw/bhh, fill=n/(bw*bhh);
+    if (n>=minA && n<=maxA && asp>0.35 && asp<2.8 && fill>0.4) out.push({x:sx/n/sc, y:sy/n/sc, n}); }
+  return out;
+}
+// Sticker sites for each view and where to look for them.
+function markerSites(k,P){
+  const vw=VIEWS.find(q=>q.k===k), H=vw.plane==='frontal'? Math.abs(mid(P.lAnk,P.rAnk).y-mid(P.lEar,P.rEar).y) : Math.abs(P[vw.s+'Ank'].y-P[vw.s+'Ear'].y);
+  if (vw.plane==='frontal'){ const pd=pelDefaults(k,P), feet=k==='ant'?['lAnk','rAnk']:['lHeel','rHeel'];
+    return {H, sites:[...PEL[k].map(n=>({key:n,at:pd[n],r:H*0.09,pel:true})), ...['lKnee','rKnee',...feet].map(n=>({key:n,at:P[n],r:H*0.07}))]}; }
+  const s=vw.s; return {H, sites:['Ear','Sh','Hip','Knee','Ank'].map(n=>({key:s+n,at:P[s+n],r:H*(n==='Hip'?0.09:0.06)}))};
+}
+function snapMarkers(k){
+  const v=S.views[k], col=markerColour(); if (!col || !v?.src || !v.pts) return null;
+  const {H,sites}=markerSites(k,v.pts); const blobs=findBlobs(v.src,col,H);
+  const pairs=[]; for (const s of sites) for (const [i,b] of blobs.entries()){ const d=dist(s.at,b); if (d<s.r) pairs.push({s,i,d}); }
+  pairs.sort((a,b)=>a.d-b.d); const usedS=new Set(), usedB=new Set(), got=[];
+  for (const p of pairs){ if (usedS.has(p.s.key)||usedB.has(p.i)) continue; usedS.add(p.s.key); usedB.add(p.i); got.push([p.s,blobs[p.i]]); }
+  v.q=v.q||{};
+  for (const [s,b] of got){ if (s.pel){ v.pel=v.pel||{}; v.pel[s.key]={x:b.x,y:b.y}; } else { v.pts[s.key]={x:b.x,y:b.y}; v.q[s.key]='marker'; } }
+  if (v.pel && PEL[k]?.every(n=>v.pel[n])) { v.pel.confirmed=true; v.pel.src='marker'; }
+  return {found:got.map(([s])=>pName(s.key)), total:sites.length, blobs:blobs.length};
+}
+
+/* ---------------- extra screens: feet, arches and Adam's forward bend ---------------- */
+// Close-up photos the pose model can't read, so every point is placed by the clinician (with the zoom loupe).
+const EXTRA = [
+  {k:'feet', label:'Feet from behind', hint:'Close-up of both heels from behind, standing relaxed, phone at ankle height',
+    keys:['lLeg1','lLeg2','lCal1','lCal2','rLeg1','rLeg2','rCal1','rCal2'],
+    names:{lLeg1:'left calf midline',lLeg2:'left Achilles midline',lCal1:'left heel top',lCal2:'left heel bottom',rLeg1:'right calf midline',rLeg2:'right Achilles midline',rCal1:'right heel top',rCal2:'right heel bottom'},
+    lines:[['lLeg1','lLeg2'],['lCal1','lCal2'],['rLeg1','rLeg2'],['rCal1','rCal2']],
+    defaults:{lLeg1:[.32,.12],lLeg2:[.32,.5],lCal1:[.32,.6],lCal2:[.32,.88],rLeg1:[.68,.12],rLeg2:[.68,.5],rCal1:[.68,.6],rCal2:[.68,.88]},
+    help:'Place two points down the middle of each lower leg (mid-calf and the Achilles at ankle level), then two down the middle of each heel. Left and right are the patient\'s, seen from behind.'},
+  {k:'archL', label:'Left arch, inside view', hint:'Inside of the left foot, standing, phone on the floor beside it',
+    keys:['heel','mtp','dorsum'], names:{heel:'back of the heel (floor)',mtp:'big toe joint (floor)',dorsum:'top of the foot, half way'},
+    lines:[['heel','mtp']], defaults:{heel:[.15,.78],mtp:[.8,.78],dorsum:[.47,.45]},
+    help:'Place the back of the heel and the big toe joint where they touch the floor, then the top of the foot half way between them.'},
+  {k:'archR', label:'Right arch, inside view', hint:'Inside of the right foot, standing, phone on the floor beside it',
+    keys:['heel','mtp','dorsum'], names:{heel:'back of the heel (floor)',mtp:'big toe joint (floor)',dorsum:'top of the foot, half way'},
+    lines:[['heel','mtp']], defaults:{heel:[.85,.78],mtp:[.2,.78],dorsum:[.53,.45]},
+    help:'Place the back of the heel and the big toe joint where they touch the floor, then the top of the foot half way between them.'},
+  {k:'adams', label:"Adam's forward bend", hint:'Patient bends forward, arms hanging, knees straight; photo from behind at back height, phone level',
+    keys:['hl','sp','hr'], names:{hl:'highest point, left side of back',sp:'spine',hr:'highest point, right side of back'},
+    lines:[['hl','hr']], defaults:{hl:[.3,.45],sp:[.5,.47],hr:[.7,.45]},
+    help:'At the level of the biggest hump, place one point on the highest part of each side of the back, the same distance from the spine. Left and right are the patient\'s, seen from behind.'},
+];
+const EX_FIXED = (x,keys) => keys.every(q=>x?.q?.[q]==='fixed');
+function extraMetrics(missing){
+  const out={}, E=S.extra||{};
+  const ang = (a,b) => Math.atan2(b.x-a.x, b.y-a.y);
+  const fe=E.feet; if (fe?.pts) for (const s of ['l','r']){ const ks=[s+'Leg1',s+'Leg2',s+'Cal1',s+'Cal2'];
+    if (!EX_FIXED(fe,ks)){ missing['rearfoot'+s.toUpperCase()]=['place the heel points']; continue; }
+    const P=fe.pts, dev=deg(ang(P[s+'Cal1'],P[s+'Cal2'])-ang(P[s+'Leg1'],P[s+'Leg2'])), val = s==='l' ? -dev : dev;
+    out['rearfoot'+s.toUpperCase()]={v:val, signed:val, dir: val>=0?'everted (valgus)':'inverted (varus)', q:'sure'}; }
+  for (const s of ['L','R']){ const a=E['arch'+s]; if (!a?.pts) continue; if (!EX_FIXED(a,['heel','mtp','dorsum'])){ missing['arch'+s]=['place the arch points']; continue; }
+    const {heel,mtp,dorsum}=a.pts, L=dist(heel,mtp)||1, h=Math.abs((mtp.x-heel.x)*(heel.y-dorsum.y)-(heel.x-dorsum.x)*(mtp.y-heel.y))/L;
+    out['arch'+s]={v:h/L*100, q:'sure'}; }
+  const ad=E.adams; if (ad?.pts){ if (!EX_FIXED(ad,['hl','hr'])) missing.atr=['place the back points'];
+    else { const {hl,hr}=ad.pts, v=deg(Math.atan2(Math.abs(hl.y-hr.y),Math.abs(hl.x-hr.x))); out.atr={v, side: hl.y<hr.y?'left':'right', q:'sure'}; } }
+  return out;
+}
+const scorePair = (d,n,m) => d<=n ? 100-15*d/n : d<=m ? 85-30*(d-n)/(m-n) : Math.max(20,55-35*Math.min(1,(d-m)/m));
+// Symmetry: how level the body is side to side, and how alike the left and right joints are.
+function symmetryOf(M){
+  const parts=[];
+  for (const k of ['headTilt','shoulderLevel','pelvicLevel','headShift','trunkShift']) if (M[k]) parts.push([METRICS[k].label||S.norms[k].label, M[k].score]);
+  const pair=(a,b,lab,n,m,f=x=>x.signed??x.v)=>{ if(M[a]&&M[b]) parts.push([lab, scorePair(Math.abs(f(M[a])-f(M[b])),n,m)]); };
+  pair('kneeFrontL','kneeFrontR','Knees from the front',3,6,x=>(x.dir==='valgus'?1:-1)*x.v);
+  pair('kneeSagL','kneeSagR','Knees from the side',3,6);
+  pair('rearfootL','rearfootR','Heels',3,6); pair('archL','archR','Arches',3,6);
+  if (!parts.length) return null;
+  return {score:parts.reduce((s,p)=>s+p[1],0)/parts.length, parts};
+}
+// Where the posture loads the body, for the risk map.
+const RISK_DEFS = [
+  {k:'neck', label:'Neck and upper back', metrics:['fwdHead','earPlumb','headFwdCm','cva','headTilt'], at:[[100,58]], why:'The head sits forward or tilted, which loads the neck joints and upper back muscles (neck pain, headaches).'},
+  {k:'shoulder', label:'Shoulders', metrics:['shoulderPlumb','shoulderLevel'], at:[[58,82],[142,82]], why:'Rounded or uneven shoulders narrow the space for the shoulder tendons and strain the upper trapezius.'},
+  {k:'spine', label:'Spine', metrics:['atr','kyphosis','trunkShift'], at:[[100,120]], why:'Rotation in forward bending or extra rounding needs a spinal review (scoliosis or kyphosis).'},
+  {k:'lowback', label:'Low back and pelvis', metrics:['lordosis','pelvicTilt','hipPlumb','trunkIncl','pelvicLevel'], at:[[100,178]], why:'Pelvic tilt, sway or an uneven pelvis increase load on the lumbar joints and sacroiliac joints.'},
+  {k:'knee', label:'Knees', metrics:['kneeFrontL','kneeFrontR','kneeSagL','kneeSagR','kneePlumb'], at:[[84,290],[116,290]], why:'Knees falling inward, bowing out or locking back load the kneecap joint and knee ligaments.'},
+  {k:'foot', label:'Ankles and feet', metrics:['rearfootL','rearfootR','archL','archR','shankIncl'], at:[[86,378],[114,378]], why:'A rolled-in or high-arched foot loads the heel, arch (plantar fascia) and shin.'},
+];
+function riskAreas(M){
+  const rank={ok:0,train:1,treat:2};
+  return RISK_DEFS.map(d=>{ const ms=d.metrics.filter(k=>M[k]&&M[k].sev!=='ok'); if(!ms.length) return null;
+    const sev=ms.reduce((a,k)=>rank[M[k].sev]>rank[a]?M[k].sev:a,'train'); return {...d, sev, ms}; }).filter(Boolean);
+}
+const BODY_HALF=[[9,50],[22,62],[42,72],[50,88],[53,140],[55,200],[54,228],[47,242],[42,229],[43,202],[40,148],[34,104],[31,148],[36,188],[35,246],[28,288],[27,322],[17,368],[22,384],[7,388],[8,370],[11,322],[9,288],[7,244],[2,212]];
+function smoothPath(pts,closed=true){
+  const n=pts.length, P=i=>pts[closed?(i+n)%n:Math.max(0,Math.min(n-1,i))]; let d=`M${pts[0][0]} ${pts[0][1]}`;
+  for (let i=0;i<(closed?n:n-1);i++){ const p0=P(i-1),p1=P(i),p2=P(i+1),p3=P(i+2);
+    d+=` C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0]} ${p2[1]}`; }
+  return d+(closed?'Z':'');
+}
+function riskMapSVG(A,pal){
+  const right=BODY_HALF.map(([x,y])=>[100+x,y]), left=[...BODY_HALF].reverse().map(([x,y])=>[100-x,y]);
+  const body=smoothPath([...right,...left]); const id='rk'+Math.random().toString(36).slice(2,7);
+  const col=s=>s==='treat'?pal.treat:pal.train;
+  let g=`<defs><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.figure}" stop-opacity=".55"/><stop offset="1" stop-color="${pal.figure}" stop-opacity=".25"/></linearGradient>
+    ${['train','treat'].map(s=>`<radialGradient id="${id}${s}"><stop offset="0" stop-color="${col(s)}" stop-opacity=".95"/><stop offset=".45" stop-color="${col(s)}" stop-opacity=".45"/><stop offset="1" stop-color="${col(s)}" stop-opacity="0"/></radialGradient>`).join('')}</defs>`;
+  g+=`<circle cx="100" cy="28" r="21" style="fill:url(#${id}b);stroke:${pal.muted};stroke-opacity:.5;stroke-width:1"/><path d="${body}" style="fill:url(#${id}b);stroke:${pal.muted};stroke-opacity:.5;stroke-width:1"/>`;
+  g+=`<line x1="100" y1="6" x2="100" y2="396" style="stroke:${pal.plumb};stroke-width:1;stroke-dasharray:4 4;opacity:.6"/>`;
+  A.risks.forEach((r,i)=>{ for (const [x,y] of r.at) g+=`<circle cx="${x}" cy="${y}" r="${r.sev==='treat'?26:21}" style="fill:url(#${id}${r.sev})"/><circle cx="${x}" cy="${y}" r="4" style="fill:${col(r.sev)};stroke:${pal.bg};stroke-width:1.5"/>`;
+    const [x,y]=r.at[r.at.length-1]; g+=`<g><circle cx="${x+16}" cy="${y-14}" r="9" style="fill:${pal.ink}"/><text x="${x+16}" y="${y-10.5}" text-anchor="middle" style="fill:${pal.bg};font:700 10px ${pal.font}">${i+1}</text></g>`; });
+  if (!A.risks.length) g+=`<text x="100" y="230" text-anchor="middle" style="fill:${pal.ok};font:700 12px ${pal.font}">No risk areas</text>`;
+  return `<svg viewBox="0 0 200 404" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
 
 /* ---------------- state ---------------- */
 const S = {
   patient:{}, clinic:{name:'',logo:''}, views:{}, overrides:{}, exercises:{},
-  summary:null, notes:'', norms:structuredClone(DEFAULT_NORMS), example:false, previous:null,
+  summary:null, notes:'', norms:structuredClone(DEFAULT_NORMS), example:false, previous:null, extra:{}, timed:{}, privacy:'face',
 };
 // Saved data lives in the signed-in profile (see Gate), held in memory and written back encrypted.
 const store = {
@@ -695,7 +950,7 @@ function HostGate(){
   return {
     get(k,d){ const v=data[k]; if(v==null) return d; try{ return JSON.parse(v); }catch{ return d; } },
     // History is rebuilt from the patient's records each time, so only settings such as norms go back to the Pro app.
-    put(k,v){ const str=JSON.stringify(v); data[k]=str; if(k==='mp.norms'||k==='mp.gaitNorms') send({type:'mp-store',key:k,value:str}); return true; },
+    put(k,v){ const str=JSON.stringify(v); data[k]=str; if(k==='mp.norms'||k==='mp.gaitNorms'||k==='mp.privacy') send({type:'mp-store',key:k,value:str}); return true; },
     setRaw(k,str){ data[k]=str; },
     get profile(){ return {id:'host',name:''}; },
     get init(){ return init; },
@@ -705,7 +960,7 @@ function HostGate(){
         if (e.source!==parent || (HOST_ORIGIN!=='*' && e.origin!==location.origin)) return;
         const m=e.data; if (m?.type!=='mp-init' || init) return;
         init=m; const st=m.store&&typeof m.store==='object'?m.store:{};
-        for (const k of ['mp.norms','mp.gaitNorms']) if (typeof st[k]==='string' && st[k].length<50000) data[k]=st[k];
+        for (const k of ['mp.norms','mp.gaitNorms','mp.privacy']) if (typeof st[k]==='string' && st[k].length<50000) data[k]=st[k];
         res();
       });
       send({type:'mp-ready'});
@@ -920,6 +1175,7 @@ function sagittalMetrics(P,s){
   const kd = Math.abs(deg(a1-a2)); const flexed = (knee.x-lineX)*f > 0;
   return {
     fwdHead:{v:Math.abs(fh), signed:fh, dir: fh>=0?'forward':'back'},
+    headFwdCm:(()=>{ const h=heightCm(); if(!h) return undefined; const d=(ear.x-sh.x)*f/H*h*0.89; return {v:Math.abs(d), signed:d, dir:d>=0?'forward':'back'}; })(),
     earPlumb:dev(ear), shoulderPlumb:dev(sh), hipPlumb:dev(hip), kneePlumb:dev(knee),
     trunkIncl:{v:Math.abs(ti), signed:ti, dir: ti>=0?'forward':'backward'},
     kneeSag:{v:kd, signed: flexed?kd:-kd, dir: flexed?'flexed':'hyperextended', interior:180-kd},
@@ -943,39 +1199,59 @@ function scoreOf(normKey, v){
 const avgObj = (a,b) => { if(!a) return b; if(!b) return a; const o={...a, v:(a.v+b.v)/2}; if(a.signed!=null&&b.signed!=null){ o.signed=(a.signed+b.signed)/2; } return o; };
 
 function analyse(){
-  const fr = ['ant','post'].map(k=>S.views[k]?.pts?frontalMetrics(S.views[k].pts):null).filter(Boolean);
-  const sg = {l:S.views.latL?.pts?sagittalMetrics(S.views.latL.pts,'l'):null, r:S.views.latR?.pts?sagittalMetrics(S.views.latR.pts,'r'):null};
-  const M = {};
-  // frontal: average across front/back; keep the side reported by the view with larger value
+  const fr = ['ant','post'].map(k=>{ const e=effView(k); if(!e) return null; const m=tagQ(frontalMetrics(e.P),e);
+    // PSIS markers give a better pelvic level from behind than hips guessed under clothing.
+    const pl=e.v.pel; if (k==='post' && pl?.confirmed && pl.PSIS_L && pl.PSIS_R){ const L=pl.PSIS_L, R=pl.PSIS_R, ang=deg(Math.atan2(Math.abs(L.y-R.y),Math.abs(L.x-R.x)));
+      m.pelvicLevel={v:ang, side:L.y>R.y?'left':'right', cm:Math.abs(L.y-R.y)/(m._H||1), q:'sure', weak:[]}; }
+    return m; }).filter(Boolean);
+  const sgE = {l:effView('latL'), r:effView('latR')};
+  const sg = {l:sgE.l?tagQ(sagittalMetrics(sgE.l.P,'l'),sgE.l):null, r:sgE.r?tagQ(sagittalMetrics(sgE.r.P,'r'),sgE.r):null};
+  const M = {}, missing = {};
+  // frontal: the best-quality views only, averaged; keep the side reported by the view with the larger value
   for (const key of ['headTilt','headShift','shoulderLevel','trunkShift','pelvicLevel','kneeFrontL','kneeFrontR']){
-    const vals = fr.map(f=>f[key]).filter(Boolean); if(!vals.length) continue;
+    let vals = fr.map(f=>f[key]).filter(Boolean); if(!vals.length) continue;
+    const bq=bestQ(vals.map(x=>x.q||'good')); vals=vals.filter(x=>(x.q||'good')===bq);
     const big = vals.reduce((a,b)=>b.v>a.v?b:a);
-    M[key] = {...big, v: vals.reduce((s,x)=>s+x.v,0)/vals.length};
+    M[key] = {...big, q:bq, v: vals.reduce((s,x)=>s+x.v,0)/vals.length};
   }
   const frH = fr.length? fr.reduce((s,f)=>s+f._H,0)/fr.length : null;
-  for (const key of ['fwdHead','earPlumb','shoulderPlumb','hipPlumb','kneePlumb','trunkIncl','shankIncl']){
-    const a=sg.l?.[key], b=sg.r?.[key]; if(!a&&!b) continue;
-    const o = avgObj(a,b); if(o.signed!=null) o.dir = key==='fwdHead'?(o.signed>=0?'forward':'back'):key.endsWith('Plumb')?(o.signed>=0?'forward of':'behind'):(o.signed>=0?'forward':'backward');
+  for (const key of ['fwdHead','headFwdCm','earPlumb','shoulderPlumb','hipPlumb','kneePlumb','trunkIncl','shankIncl']){
+    let a=sg.l?.[key], b=sg.r?.[key]; if(!a&&!b) continue;
+    if (a&&b&&a.q!==b.q){ if(QRANK[a.q]>QRANK[b.q]) b=null; else a=null; }
+    const o = avgObj(a,b); o.q=(a||b).q; o.weak=[...(a?.weak||[]),...(b?.weak||[])];
+    if(o.signed!=null) o.dir = key==='fwdHead'||key==='headFwdCm'?(o.signed>=0?'forward':'back'):key.endsWith('Plumb')?(o.signed>=0?'forward of':'behind'):(o.signed>=0?'forward':'backward');
     o.v = Math.abs(o.signed ?? o.v); M[key]=o;
   }
+  if (M.headFwdCm && !heightCm()) delete M.headFwdCm;
   const sp = {l:S.views.latL?.pts?spineMetrics(S.views.latL,'l',S.views.latL.pts):{}, r:S.views.latR?.pts?spineMetrics(S.views.latR,'r',S.views.latR.pts):{}};
-  for (const key of ['kyphosis','lordosis','pelvicTilt']){ const a=sp.l[key], b=sp.r[key]; if(!a&&!b) continue; const vv=mean([a?.v,b?.v]); M[key]={v:vv,signed:vv,dir:vv>=0?'anterior':'posterior'}; }
+  for (const key of ['kyphosis','lordosis','pelvicTilt','cva']){ const a=sp.l[key], b=sp.r[key]; if(!a&&!b) continue; const vv=mean([a?.v,b?.v]); M[key]={v:vv,signed:vv,dir:vv>=0?'anterior':'posterior',q:worstQ([a?.q||'sure',b?.q||'sure'])}; }
   if (sg.l?.kneeSag) M.kneeSagL = sg.l.kneeSag;
   if (sg.r?.kneeSag) M.kneeSagR = sg.r.kneeSag;
-  for (const k in M){ const nk=METRICS[k].norm; M[k].sev=severity(nk,M[k].v); M[k].score=scoreOf(nk,M[k].v); }
+  Object.assign(M, extraMetrics(missing));
+  // Unclear points leave the measure out; estimated ones are shown with ≈ but never scored.
+  for (const k in M){ const m=M[k], nk=METRICS[k].norm; m.q=m.q||'good';
+    if (m.q==='low'){ missing[k]=(m.weak||[]).map(pName); delete M[k]; continue; }
+    m.rawSev=severity(nk,m.v);
+    if (m.q==='est'){ m.est=true; m.sev='est'; m.score=null; } else { m.sev=m.rawSev; m.score=scoreOf(nk,m.v); } }
 
   const regions = REGIONS.map(r=>{
-    const ms = r.metrics.filter(k=>M[k]);
+    const ms = r.metrics.filter(k=>M[k]), sc=ms.filter(k=>!M[k].est);
     const rank = {na:-1,ok:0,train:1,treat:2};
     let sev='na', worst=null;
-    for (const k of ms){ if(rank[M[k].sev]>rank[sev]){sev=M[k].sev;} if(!worst||M[k].score<M[worst].score) worst=k; }
-    const score = ms.length? ms.reduce((s,k)=>s+M[k].score,0)/ms.length : null;
+    for (const k of sc){ if(rank[M[k].sev]>rank[sev]){sev=M[k].sev;} if(!worst||M[k].score<M[worst].score) worst=k; }
+    const score = sc.length? sc.reduce((s,k)=>s+M[k].score,0)/sc.length : null;
     const status = S.overrides[r.k] || sev;
-    return {...r, ms, auto:sev, status, score, worst};
+    return {...r, ms, est:ms.filter(k=>M[k].est), auto:sev, status, score, worst};
   });
   const scored = regions.filter(r=>r.score!=null);
   const overall = scored.length? scored.reduce((s,r)=>s+r.score,0)/scored.length : null;
-  return {M, regions, overall, frH, sg, patterns:patternsOf(M)};
+  const Mr = Object.fromEntries(Object.entries(M).filter(([,m])=>!m.est));
+  const nEst = Object.values(M).filter(m=>m.est).length;
+  const patterns=patternsOf(Mr), ea=effView('ant');
+  if (ea && ['lKnee','rKnee','lAnk','rAnk'].every(q=>QRANK[ea.Q[q]]>=2)){ const P=ea.P, H=Math.abs(mid(P.lAnk,P.rAnk).y-mid(P.lEar,P.rEar).y)||1, kg=Math.abs(P.lKnee.x-P.rKnee.x)/H, ag=Math.abs(P.lAnk.x-P.rAnk.x)/H;
+    if (kg<0.075 && ag-kg>0.04) patterns.push(['train','Knock-knee pattern (genu valgum): knees together, ankles apart']);
+    else if (kg-ag>0.05 && ag<0.09) patterns.push(['train','Bow-leg pattern (genu varum): ankles together, knees apart']); }
+  return {M, regions, overall, frH, sg, missing, nEst, nScored:Object.keys(Mr).length, patterns, symmetry:symmetryOf(Mr), risks:riskAreas(Mr)};
 }
 function patternsOf(M){
   const out=[]; const N=S.norms;
@@ -997,10 +1273,21 @@ function patternsOf(M){
   else if (loL && postT) out.push(['train','Flat-back posture (Kendall): reduced lumbar curve, posterior pelvic tilt']);
   else { if (hyK) out.push([M.kyphosis.sev,'Increased thoracic kyphosis']); if (M.kyphosis && M.kyphosis.v<Nk.lo) out.push([M.kyphosis.sev,'Flattened thoracic curve']); if (hyL) out.push([M.lordosis.sev,'Increased lumbar lordosis']); if (loL) out.push([M.lordosis.sev,'Reduced lumbar lordosis']); }
   if (M.shoulderLevel && M.pelvicLevel && M.shoulderLevel.sev!=='ok' && M.pelvicLevel.sev!=='ok' && M.shoulderLevel.side!==M.pelvicLevel.side) out.push(['train','Opposite shoulder and pelvic drop (screen for scoliosis)']);
+  if (M.atr && M.atr.v>N.atr.n) out.push([M.atr.v>N.atr.m?'treat':'train', M.atr.v>N.atr.m?`Rib hump on the ${M.atr.side} in forward bend: refer for a scoliosis review`:`Mild rib hump on the ${M.atr.side} in forward bend: recheck`]);
+  if (M.cva && M.cva.v<N.cva.lo && !(M.fwdHead && M.fwdHead.signed>N.fwdHead.n)) out.push([M.cva.sev,'Forward head posture (craniovertebral angle)']);
+  const pron=['rearfootL','rearfootR'].filter(k=>M[k]&&M[k].v>N.rearfoot.hi), sup=['rearfootL','rearfootR'].filter(k=>M[k]&&M[k].v<N.rearfoot.lo);
+  const lowA=['archL','archR'].filter(k=>M[k]&&M[k].v<N.arch.lo), highA=['archL','archR'].filter(k=>M[k]&&M[k].v>N.arch.hi);
+  const sides=ks=>ks.map(k=>k.endsWith('L')?'left':'right').join(' and ');
+  if (pron.length||lowA.length) out.push([[...pron,...lowA].some(k=>M[k].sev==='treat')?'treat':'train', `Flat or rolled-in foot (${sides([...new Set([...pron,...lowA].map(k=>k.slice(-1)))].map(x=>'x'+x))})`]);
+  if (sup.length||highA.length) out.push(['train', `High-arched or rolled-out foot (${sides([...new Set([...sup,...highA].map(k=>k.slice(-1)))].map(x=>'x'+x))})`]);
   return out;
 }
 const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
 function plainText(k, m, frH){
+  const t=plainTextRaw(k,m,frH); if (!m.est) return t;
+  return `≈ ${t} Estimated: ${m.weak?.length?[...new Set(m.weak)].map(pName).join(', '):'some points'} not confirmed, so this is not scored.`;
+}
+function plainTextRaw(k, m, frH){
   const v=fmt(m.v); const h=heightCm();
   const cm = (m.cm!=null && h) ? ` (about ${fmt(m.cm*h*0.89,1)} cm)` : '';
   switch(k){
@@ -1021,6 +1308,11 @@ function plainText(k, m, frH){
     case 'kyphosis': { const n=S.norms.kyphosis; return `Upper back curve about ${v}°${m.v>n.hi?', more rounded than typical':m.v<n.lo?', flatter than typical':', in the typical range'}.`; }
     case 'lordosis': { const n=S.norms.lordosis; return `Lower back curve about ${v}°${m.v>n.hi?', more arched than typical':m.v<n.lo?', flatter than typical':', in the typical range'}.`; }
     case 'pelvicTilt': return `Pelvis tilts ${fmt(Math.abs(m.v))}° ${m.v>=0?'forward (anterior)':'backward (posterior)'}.`;
+    case 'headFwdCm': return `Ear sits ${v} cm ${m.dir==='forward'?'in front of':'behind'} the shoulder.`;
+    case 'cva': return `Craniovertebral angle ${v}°${m.v<S.norms.cva.lo?', smaller than typical: the head carries forward':''}.`;
+    case 'rearfootL': case 'rearfootR': { const n=S.norms.rearfoot; return `${k.endsWith('L')?'Left':'Right'} heel is ${fmt(Math.abs(m.v))}° ${m.v>=0?'rolled in (everted)':'rolled out (inverted)'}${m.v>n.hi?', a pronated (flat) foot posture':m.v<n.lo?', a supinated foot posture':''}.`; }
+    case 'archL': case 'archR': { const n=S.norms.arch; return `${k.endsWith('L')?'Left':'Right'} arch height index ${v}%${m.v<n.lo?', a low arch (flat foot)':m.v>n.hi?', a high arch':', in the typical range'}.`; }
+    case 'atr': return `In forward bending the ${m.side} side of the back is higher by ${v}°${m.v>S.norms.atr.m?': refer for a scoliosis review':m.v>S.norms.atr.n?': borderline, recheck in 3 to 6 months':''}.`;
   }
   return '';
 }
@@ -1035,6 +1327,7 @@ function exercisesFor(region, M){
     kneeFrontL: m.dir==='valgus'?'valgus':'varus', kneeFrontR: m.dir==='valgus'?'valgus':'varus',
     kneeSagL: m.signed<0?'hyperext':'flexed', kneeSagR: m.signed<0?'hyperext':'flexed', kneePlumb: m.signed<0?'hyperext':'flexed',
     shankIncl: m.signed>=0?'shankFwd':'shankBack',
+    headFwdCm:'fwdHead', cva:'fwdHead', atr:'scolio', rearfootL: m.v>S.norms.rearfoot.hi?'pronation':'highArch', rearfootR: m.v>S.norms.rearfoot.hi?'pronation':'highArch', archL: m.v<S.norms.arch.lo?'pronation':'highArch', archR: m.v<S.norms.arch.lo?'pronation':'highArch',
     kyphosis: m.v>S.norms.kyphosis.hi?'kyphUp':'kyphDown', lordosis: m.v>S.norms.lordosis.hi?'lordUp':'lordDown', pelvicTilt: m.v>S.norms.pelvicTilt.hi?'tiltAnt':'tiltPost',
   }[w];
   return EX[pick] || [];
@@ -1061,6 +1354,7 @@ function loadExample(){
   S.views.latL.spine = conv2(spL); S.views.latR.spine = conv2(Object.fromEntries(Object.entries(spL).map(([k,[x,y]])=>[k,[600-x,y]])));
   S.overrides={}; S.exercises={}; S.summary=null; S.notes=''; S.previous=null;
   S.gait = {...emptyGait(), side:synthGait('side'), back:synthGait('back')};
+  S.extra = {}; S.timed = {walk:{dist:10,trials:[9.12,8.86]}, tug:{trials:[11.4,10.8]}};
 }
 function today(){ const d=new Date(); return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
 
@@ -1092,7 +1386,7 @@ async function decodePhoto(file){
 }
 let detectorBroken = false;
 const withTimeout = (p,ms) => Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-async function loadPhoto(view, file){
+async function loadPhoto(view, file, extras=[]){
   if (S.example){ exitExample(); }
   S.views[view] = {w:300,h:500,src:null,pts:null,manual:false,checks:[],busy:true,loading:true};
   renderCaptures();
@@ -1116,20 +1410,30 @@ async function loadPhoto(view, file){
   try{
     if (detectorBroken) throw new Error('unavailable');
     const lm = await withTimeout(getLandmarker(), 30000);
-    const res = lm.detect(c);
-    const L = res.landmarks?.[0];
+    const L = lm.detect(c).landmarks?.[0];
     if (!L) throw new Error('none');
-    v.pts = {}; let low=[];
-    for (const k of keysFor(view)){ const p=L[MP[k]]; v.pts[k]={x:p.x*c.width,y:p.y*c.height}; if((p.visibility??1)<0.5 && !/Eye|nose/.test(k)) low.push(k); }
-    const ys = keysFor(view).map(k=>v.pts[k].y); const span=(Math.max(...ys)-Math.min(...ys))/c.height;
+    const keys=keysFor(view), toPts = L2 => Object.fromEntries(keys.map(k=>[k,{x:L2[MP[k]].x*c.width,y:L2[MP[k]].y*c.height}]));
+    v.pts = toPts(L); v.vis = Object.fromEntries(keys.map(k=>[k,+(L[MP[k]].visibility??1).toFixed(2)])); v.q={};
+    // Several shots: each point is the median position, and a point that jumps between shots is treated as less certain.
+    const sets=[v.pts];
+    for (const f of extras){ try{ const im=await decodePhoto(f); const c2=document.createElement('canvas'); c2.width=c.width; c2.height=c.height; c2.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const L2=lm.detect(c2).landmarks?.[0]; if (L2){ sets.push(toPts(L2)); for (const k of keys) v.vis[k]=Math.min(v.vis[k], +(L2[MP[k]].visibility??1).toFixed(2)); } }catch{} }
+    if (sets.length>1){ const vw=VIEWS.find(q=>q.k===view), m={}, sp={};
+      for (const k of keys){ m[k]={x:median(sets.map(q=>q[k].x)), y:median(sets.map(q=>q[k].y))}; }
+      const H=Math.abs((vw.plane==='frontal'?mid(m.lAnk,m.rAnk).y:m[vw.s+'Ank'].y)-(vw.plane==='frontal'?mid(m.lEar,m.rEar).y:m[vw.s+'Ear'].y))||c.height;
+      for (const k of keys) sp[k]=+(Math.max(...sets.map(q=>dist(q[k],m[k])))/H).toFixed(4);
+      v.pts=m; v.spread=sp; v.shots=sets.length; }
+    const ys = keys.map(k=>v.pts[k].y); const span=(Math.max(...ys)-Math.min(...ys))/c.height;
     if (span<0.55) v.checks.push('Patient fills little of the frame. Move closer for better accuracy.');
-    if (low.length) v.checks.push(`Check these points by hand: ${low.map(nice).join(', ')}.`);
+    if (markerColour()){ const r=snapMarkers(view); if (r) v.checks.push(r.found.length? `Stickers found: ${r.found.join(', ')}.` : `No ${markerColour()} stickers found near the landmarks. Check the colour choice, or confirm the points by hand.`); }
   }catch(e){
     if (e.message!=='none') detectorBroken = true;
-    v.pts = templatePts(view,c.width,c.height); v.manual=true;
+    v.pts = templatePts(view,c.width,c.height); v.manual=true; v.vis=Object.fromEntries(Object.keys(v.pts).map(k=>[k,0])); v.q={};
     v.checks.push(e.message==='none' ? 'No person found automatically. Tap Adjust points and drag each dot onto its landmark.' : 'Automatic detection is not available on this device. Tap Adjust points and drag each dot onto its landmark.');
   }
-  v.busy=false; S.summary=null; renderCaptures(); refreshAll();
+  v.busy=false; S.summary=null;
+  if (privacy()==='stick' && !qualityList(view).length && editing!==view){ v.src=null; }
+  renderCaptures(); refreshAll();
 }
 const capError = {};
 let activeView = 'ant';
@@ -1143,7 +1447,7 @@ function photoChecks(c){
   if (c.width>c.height) out.push('Photo is landscape. Portrait framing fits the whole body better.');
   return out;
 }
-function exitExample(){ S.example=false; S.views={}; S.gait=emptyGait(); for(const k in gErr) delete gErr[k]; S.patient={date:today()}; S.overrides={}; S.exercises={}; S.summary=null; S.notes=''; S.previous=null; editing=null; drag=null; spineEdit=null; for(const k in capError) delete capError[k]; fillPatientForm(); $('#exampleBanner').hidden=true; $('#prevSelect').value=''; }
+function exitExample(){ S.example=false; S.views={}; S.gait=emptyGait(); for(const k in gErr) delete gErr[k]; S.patient={date:today()}; S.overrides={}; S.exercises={}; S.summary=null; S.notes=''; S.previous=null; editing=null; drag=null; spineEdit=null; pelEdit=null; exEdit=null; S.extra={}; S.timed={}; for(const k in capError) delete capError[k]; fillPatientForm(); $('#exampleBanner').hidden=true; $('#prevSelect').value=''; }
 
 /* ---------------- photos attached in the project chat ---------------- */
 let filesCap; const filesP = (async()=>{ try{ filesCap = await window.claude?.use?.('files'); }catch{ filesCap=null; } if(filesCap) setTimeout(()=>renderCaptures(),0); return filesCap; })();
@@ -1201,18 +1505,25 @@ const LV = {stream:null, view:null, seq:false, facing:'environment', raf:0, okSi
 const liveCanvas = document.createElement('canvas');
 function beep(f=880,d=.09){ try{ const a=LV.audio; if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.frequency.value=f; g.gain.value=.12; o.connect(g); g.connect(a.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d); o.stop(a.currentTime+d+.02); }catch{} }
 const onTilt = e => { if(e.beta!=null) LV.tilt={b:e.beta,g:e.gamma}; };
+// How far the phone leans from upright, in portrait or landscape.
+function tiltDev(){ const t=LV.tilt; if(!t) return 0; const {b,g}=t; return Math.min(Math.hypot(b-90,g), Math.hypot(b,Math.abs(g)-90)); }
 function openLive(view, seq, mode='photo'){
   // Permission prompts for motion and sound must start inside the tap.
   try{ LV.audio = LV.audio || new (window.AudioContext||window.webkitAudioContext)(); LV.audio.resume?.(); }catch{}
   try{ if (typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function') DeviceOrientationEvent.requestPermission().catch(()=>{}); }catch{}
   window.addEventListener('deviceorientation',onTilt);
   LV.view=view; LV.seq=seq; LV.mode=mode; LV.okSince=0; LV.countFrom=0; LV.hist=[]; LV.pauseUntil=0; LV.lastP=null; LV.rec=null;
-  $('#liveAuto').parentElement.hidden = mode==='gait'; $('#liveShot').classList.toggle('rec-btn', mode==='gait'); $('#liveShot').classList.remove('recording');
+  const timer = mode==='tug'||mode==='walk';
+  $('#liveAuto').parentElement.hidden = mode!=='photo'; $('#liveShot').hidden = timer; $('#liveShot').classList.toggle('rec-btn', mode==='gait'); $('#liveShot').classList.remove('recording');
+  const ov=$('#liveOv'); ov.style.pointerEvents = mode==='walk'?'auto':''; ov.onpointerdown = mode==='walk' ? e=>{ const b=ov.getBoundingClientRect(), v=$('#liveVid'); const W=v.videoWidth||1, H=v.videoHeight||1, sc=Math.min(b.width/W,b.height/H), ox=(b.width-W*sc)/2;
+    const gx=Math.max(0.02,Math.min(0.98,(e.clientX-b.left-ox)/(W*sc))); const i=Math.abs(gx-TM.gates[0])<Math.abs(gx-TM.gates[1])?0:1; TM.gates[i]=gx; TM.gates.sort((a,b)=>a-b); if(TM.state!=='run'){ TM.state='wait'; TM.last=null; } } : null;
   $('#liveShot').setAttribute('aria-label', mode==='gait'?'Start recording':'Take photo now');
   $('#live').hidden=false; document.body.style.overflow='hidden';
   liveTitle(); liveMsg('Starting camera…'); startLiveCam();
 }
-function liveTitle(){ if (LV.mode==='gait'){ const g=GVIEWS.find(q=>q.k===LV.view); $('#liveTitle').textContent=`${g.label} · ${g.k==='side'?'walk across the frame':'walk away from the camera'}`; return; }
+function liveTitle(){ if (LV.mode==='tug'){ $('#liveTitle').textContent='Timed Up and Go · film side on, chair in view'; return; }
+  if (LV.mode==='walk'){ $('#liveTitle').textContent=`Walking speed · gates ${S.timed?.walk?.dist||10} m apart`; return; }
+  if (LV.mode==='gait'){ const g=GVIEWS.find(q=>q.k===LV.view); $('#liveTitle').textContent=`${g.label} · ${g.k==='side'?'walk across the frame':'walk away from the camera'}`; return; }
   const vw=VIEWS.find(v=>v.k===LV.view); $('#liveTitle').textContent = `${vw.label} · ${vw.plane==='frontal'?(vw.k==='ant'?'facing the camera':'back to the camera'):(vw.s==='l'?'left':'right')+' side toward the camera'}`; }
 function liveMsg(t){ const m=$('#liveMsg'); m.hidden=!t; if(t) m.textContent=t; }
 async function startLiveCam(){
@@ -1253,8 +1564,9 @@ function liveChecks(P,W,H,view){
     out.push({k:'face',label:vw.k==='ant'?'Facing camera':'Back to camera',ok:ratio>0.42&&right,hint: !right?(vw.k==='ant'?'Turn around to face the camera.':'Turn around so your back faces the camera.'):vw.k==='ant'?'Face the camera square on.':'Turn your back square to the camera.'}); }
   else { const f=Math.sign(P[s+'Toe'].x-P[s+'Heel'].x) || Math.sign(P.nose.x-(P.lEar?.x??P.nose.x)); const want = vw.s==='l'?-1:1;
     out.push({k:'face',label:'Side on',ok:ratio<0.3&&f===want,hint: ratio>=0.3?'Turn fully side on to the camera.':`Turn around: the ${vw.s==='l'?'left':'right'} side should face the camera.`}); }
-  if (LV.tilt){ const {b,g}=LV.tilt; const up = (Math.abs(b-90)<4&&Math.abs(g)<4) || (Math.abs(Math.abs(g)-90)<4&&Math.abs(b)<4);
-    out.push({k:'tilt',label:'Phone upright',ok:up,hint:'Hold the phone straight up and down, not tilted.'}); }
+  if (LV.tilt){ const {b,g}=LV.tilt; const dv=tiltDev(); const up = dv<3;
+    out.push({k:'tilt',label:`Phone upright ${Math.round(dv)}°`,ok:up,hint: dv>=3?`Hold the phone straight up and down: it is tilted ${Math.round(dv)}°.`:''});
+    const my=(P.lHip.y+P.rHip.y)/2; out.push({k:'height',label:'Phone at hip height',ok:my>0.36&&my<0.64,hint: my>=0.64?"Lower the phone to the patient's hip height.":"Raise the phone to the patient's hip height."}); }
   LV.hist.push(core.map(k=>[P[k].x,P[k].y])); if(LV.hist.length>12) LV.hist.shift();
   let mv=1; if (LV.hist.length>=8){ const a=LV.hist[0], b=LV.hist[LV.hist.length-1]; mv=a.reduce((s,q,i)=>s+Math.hypot(q[0]-b[i][0],q[1]-b[i][1]),0)/a.length; }
   out.push({k:'still',label:'Hold still',ok:mv<0.008,hint:'Hold still for a moment.'});
@@ -1273,6 +1585,7 @@ function liveLoop(now){
       if (L){ P={}; for(const k of Object.keys(MP)){ const q=L[MP[k]]; P[k]={x:q.x,y:q.y,v:q.visibility??1}; } } } }
     LV.lastP=P;
     if (LV.mode==='gait'){ gaitLiveStep(P,now); drawLive(P,W,H,!!LV.rec,now); LV.busy=false; return; }
+    if (LV.mode==='tug'||LV.mode==='walk'){ timerStep(P,now); drawLive(P,W,H,TM.state==='run',now); LV.busy=false; return; }
     const paused = now<LV.pauseUntil;
     const checks = liveLmPv ? liveChecks(P,W,H,LV.view) : [];
     const allOk = checks.length && checks.every(c=>c.ok);
@@ -1296,16 +1609,34 @@ function drawLive(P,W,H,ok,now){
   const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,cw,ch);
   const s=Math.min(cw/W,ch/H), ox=(cw-W*s)/2, oy=(ch-H*s)/2; const mir=LV.facing==='user';
   const map=p=>({x:ox+(mir?1-p.x:p.x)*W*s, y:oy+p.y*H*s});
-  if (LV.mode!=='gait'){
+  if (LV.mode==='walk'){ for (const [i,g] of TM.gates.entries()){ const X=ox+(mir?1-g:g)*W*s; x.strokeStyle=TM.state==='run'?'#4cd38a':'#ffd34d'; x.lineWidth=4; x.setLineDash([14,8]); x.beginPath(); x.moveTo(X,oy); x.lineTo(X,oy+H*s); x.stroke(); x.setLineDash([]);
+      x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(X-34,oy+10,68,26); x.fillStyle='#fff'; x.font='700 14px Arial'; x.textAlign='center'; x.fillText(i?'FINISH':'START',X,oy+28); x.textAlign='start'; } }
+  if (LV.mode==='tug'||LV.mode==='walk'){ if (TM.state==='run'){ const el=(now/1000-TM.t0); x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(cw/2-90,ch-96,180,64); x.fillStyle='#fff'; x.font='700 44px "Barlow Condensed",Arial'; x.textAlign='center'; x.fillText(el.toFixed(1)+' s',cw/2,ch-48); x.textAlign='start'; } }
+  if (LV.mode==='photo'){
   // target zone
   x.strokeStyle= ok?'#4cd38a':'rgba(255,255,255,.55)'; x.lineWidth=3; x.setLineDash([10,8]);
-  const zx=ox+W*s*.2, zy=oy+H*s*.04, zw=W*s*.6, zh=H*s*.92; x.beginPath(); x.roundRect?x.roundRect(zx,zy,zw,zh,18):x.rect(zx,zy,zw,zh); x.stroke(); x.setLineDash([]); }
+  const zx=ox+W*s*.2, zy=oy+H*s*.04, zw=W*s*.6, zh=H*s*.92; x.beginPath(); x.roundRect?x.roundRect(zx,zy,zw,zh,18):x.rect(zx,zy,zw,zh); x.stroke(); x.setLineDash([]);
+  // ghost outline of the pose to copy, standing on the floor line
+  { const T=examplePts()[LV.view]; const ks=Object.keys(T), ys=ks.map(q=>T[q].y), xs=ks.map(q=>T[q].x), by0=Math.min(...ys)-40, by1=Math.max(...ys), bx=(Math.min(...xs)+Math.max(...xs))/2;
+    const k=zh*0.97/(by1-by0), gx=q=>zx+zw/2+(T[q].x-bx)*k*(mir?-1:1), gy=q=>zy+zh-(by1-T[q].y)*k;
+    x.lineCap='round'; x.strokeStyle= ok?'rgba(76,211,138,.30)':'rgba(255,255,255,.22)'; x.lineWidth=Math.max(8,zw*.07);
+    for (const [a,b] of bonesFor(LV.view)) if(T[a]&&T[b]){ x.beginPath(); x.moveTo(gx(a),gy(a)); x.lineTo(gx(b),gy(b)); x.stroke(); }
+    const hq=VIEWS.find(q=>q.k===LV.view).plane==='frontal'?'nose':LV.view==='latL'?'lEar':'rEar'; x.beginPath(); x.arc(gx(hq),gy(hq),zw*.085,0,7); x.stroke(); }
+  // floor line: the feet go here
+  { const fy=zy+zh; x.strokeStyle='#ffd34d'; x.lineWidth=3; x.beginPath(); x.moveTo(zx-zw*.12,fy); x.lineTo(zx+zw*1.12,fy); x.stroke();
+    x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(zx+zw/2-62,fy-26,124,20); x.fillStyle='#ffd34d'; x.font='700 12px Arial'; x.textAlign='center'; x.fillText('FEET ON THIS LINE',zx+zw/2,fy-12); x.textAlign='start'; }
+  // bubble level
+  if (LV.tilt){ const dv=tiltDev(), R=24, cx0=cw-40, cy0=44, {b,g}=LV.tilt, land=Math.abs(Math.abs(g)-90)<Math.abs(b-90);
+    const dx=Math.max(-1,Math.min(1,(land?b:g)/8))*R*.7, dy=Math.max(-1,Math.min(1,(land?Math.abs(g)-90:b-90)/8))*R*.7;
+    x.fillStyle='rgba(0,0,0,.55)'; x.beginPath(); x.arc(cx0,cy0,R+6,0,7); x.fill(); x.strokeStyle='rgba(255,255,255,.6)'; x.lineWidth=1.5; x.beginPath(); x.arc(cx0,cy0,R*.32,0,7); x.stroke();
+    x.fillStyle=dv<3?'#4cd38a':'#ffd34d'; x.beginPath(); x.arc(cx0+dx,cy0+dy,R*.26,0,7); x.fill();
+    x.fillStyle='#fff'; x.font='700 11px Arial'; x.textAlign='center'; x.fillText(`${Math.round(dv)}°`,cx0,cy0+R+20); x.textAlign='start'; } }
   if (P){
     const bones=[['lSh','rSh'],['lHip','rHip'],['lSh','lHip'],['rSh','rHip'],['lSh','lElb'],['lElb','lWri'],['rSh','rElb'],['rElb','rWri'],['lHip','lKnee'],['lKnee','lAnk'],['lAnk','lHeel'],['lHeel','lToe'],['rHip','rKnee'],['rKnee','rAnk'],['rAnk','rHeel'],['rHeel','rToe']];
     x.lineCap='round';
     for (const [a,b] of bones){ const A=map(P[a]), B=map(P[b]); x.strokeStyle='rgba(0,0,0,.55)'; x.lineWidth=7; x.beginPath(); x.moveTo(A.x,A.y); x.lineTo(B.x,B.y); x.stroke(); x.strokeStyle= ok?'#4cd38a':'#ffd166'; x.lineWidth=3.5; x.stroke(); }
     // plumb line through the ankles
-    if (LV.mode!=='gait'){ const ax=(P.lAnk.x+P.rAnk.x)/2; const T=map({x:ax,y:0}), Bm=map({x:ax,y:1}); x.strokeStyle='rgba(111,168,230,.8)'; x.lineWidth=2; x.setLineDash([8,6]); x.beginPath(); x.moveTo(T.x,oy); x.lineTo(Bm.x,oy+H*s); x.stroke(); x.setLineDash([]); }
+    if (LV.mode==='photo'){ const ax=(P.lAnk.x+P.rAnk.x)/2; const T=map({x:ax,y:0}), Bm=map({x:ax,y:1}); x.strokeStyle='rgba(111,168,230,.8)'; x.lineWidth=2; x.setLineDash([8,6]); x.beginPath(); x.moveTo(T.x,oy); x.lineTo(Bm.x,oy+H*s); x.stroke(); x.setLineDash([]); }
     // hide the face
     const n=map(P.nose), sh=Math.abs(map(P.lSh).x-map(P.rSh).x), torso=Math.abs(map(P.lSh).y-map(P.lHip).y); x.fillStyle='rgba(30,40,46,.92)'; x.beginPath(); x.arc(n.x,n.y,Math.max(sh*.45,torso*.22,14),0,7); x.fill();
   }
@@ -1313,12 +1644,14 @@ function drawLive(P,W,H,ok,now){
 }
 async function liveCapture(){
   const v=$('#liveVid'); if(!v.videoWidth) return;
-  const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; const x=c.getContext('2d');
-  if (LV.facing==='user'){ x.translate(c.width,0); x.scale(-1,1); }
-  x.drawImage(v,0,0);
+  const grab = async () => { const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; const x=c.getContext('2d');
+    if (LV.facing==='user'){ x.translate(c.width,0); x.scale(-1,1); } x.drawImage(v,0,0); return await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); };
+  const view=LV.view, shots=[];
+  for (let i=0;i<3;i++){ const b=await grab(); if (b) shots.push(new File([b],`${view}-${i}.jpg`,{type:'image/jpeg'})); if (i<2) await new Promise(r=>setTimeout(r,180)); }
   beep(1568,.15); const ov=$('#liveOv').getContext('2d'); ov.fillStyle='rgba(255,255,255,.85)'; ov.fillRect(0,0,9999,9999);
-  const blob = await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); if(!blob) return;
-  const view=LV.view; loadPhoto(view, new File([blob],`${view}.jpg`,{type:'image/jpeg'}));
+  if (!shots.length) return;
+  if (LV.tilt) setTimeout(()=>{ const vv=S.views[view]; if(vv) vv.tilt=+tiltDev().toFixed(1); },0);
+  loadPhoto(view, shots[0], shots.slice(1));
   const next = LV.seq ? VIEWS.find(q=>q.k!==view && !S.views[q.k]) : null;
   const vw=VIEWS.find(q=>q.k===view);
   if (next){ LV.view=next.k; LV.hist=[]; LV.okSince=0; liveTitle(); LV.pauseUntil=performance.now()+2600;
@@ -1333,7 +1666,9 @@ $('#liveShot').onclick=()=>{ if (LV.mode==='gait') { LV.rec? stopGaitRec() : sta
 function gaitLiveStep(P,now){
   const side = LV.view==='side';
   if (LV.rec){ const t=(now-LV.recStart)/1000;
-    LV.gSamples.push({t, P: P? Object.fromEntries(GK.map(k=>[k,{x:P[k].x*LV.gW,y:P[k].y*LV.gH,v:P[k].v}])) : null});
+    const Pp = P? Object.fromEntries(GKA.map(k=>[k,{x:P[k].x*LV.gW,y:P[k].y*LV.gH,v:P[k].v}])) : null;
+    if (Pp && markerColour()){ LV.bands=LV.bands||{n:0}; LV.bands.n++; bandSnap(liveCanvas.getContext('2d'),Pp,LV.gW,LV.gH,LV.bands); }
+    LV.gSamples.push({t, P: Pp});
     $('#liveHint').textContent = `Recording ${Math.floor(t)} s. ${side?'Patient walks across the frame at their own pace.':'Patient walks straight away from the camera.'}`;
     $('#liveChecks').innerHTML = `<span class="ok">● REC ${Math.floor(t)} / ${GAIT_MAX_S} s</span><span class="${P?'ok':''}">${P?'✓ Patient tracked':'Patient not in view'}</span>`;
     if (t>=GAIT_MAX_S) stopGaitRec();
@@ -1347,7 +1682,7 @@ function pickRecMime(){ if (typeof MediaRecorder==='undefined') return null;
   return ''; }
 function startGaitRec(){
   if (!LV.stream) return;
-  LV.gW=liveCanvas.width||480; LV.gH=liveCanvas.height||640; LV.gSamples=[]; LV.chunks=[];
+  LV.gW=liveCanvas.width||480; LV.gH=liveCanvas.height||640; LV.gSamples=[]; LV.chunks=[]; LV.bands=null;
   const mime=pickRecMime(); let rec=null;
   if (mime!==null){ try{ rec = new MediaRecorder(LV.stream, mime?{mimeType:mime,videoBitsPerSecond:5e6}:undefined); rec.ondataavailable=e=>{ if(e.data?.size) LV.chunks.push(e.data); }; rec.start(250); }catch{ rec=null; } }
   LV.rec = rec || {fake:true}; LV.recStart=performance.now();
@@ -1358,7 +1693,7 @@ function stopGaitRec(){
   $('#liveShot').classList.remove('recording'); $('#liveShot').setAttribute('aria-label','Start recording'); beep(660,.15);
   const secs=(performance.now()-LV.recStart)/1000;
   if (secs<2.5){ try{ rec.onstop=null; rec.stop?.(); }catch{} liveMsg('Too short. Record 8 to 12 seconds with at least 3 strides.'); setTimeout(()=>liveMsg(''),2500); return; }
-  const backup = resampleGait(LV.gSamples, LV.gW, LV.gH);
+  const backup = resampleGait(LV.gSamples, LV.gW, LV.gH); if (backup) backup.bands = bandsFrom(LV.bands, LV.gSamples.length);
   const finish = file => { stopLiveCam(); showTab('gait');
     if (file) loadGaitVideo(kind, file, backup);
     else if (backup && backup.frames.filter(Boolean).length >= backup.frames.length*0.4){ if(S.example) exitExample(); delete gErr[kind]; S.gait[kind]={kind,...backup,synthetic:false}; S.gait.summary=null; renderGaitCaps(); refreshAll(); }
@@ -1372,15 +1707,37 @@ $('#guidedAll').onclick=()=>{ if(S.example){ exitExample(); renderCaptures(); re
 if (!hasCam) $('#guidedAll').hidden=true;
 
 /* ---------------- capture rendering & editing ---------------- */
-let editing = null, drag=null, spineEdit=null;
+let editing = null, drag=null, spineEdit=null, pelEdit=null;
+const PRIVACY = {face:'Blur the face', body:'Blur the whole photo', stick:'Stick figure only'};
+const privacy = () => PRIVACY[S.privacy] ? S.privacy : 'face';
+// In "stick figure only" mode the photo is shown (face blurred) only while points are being placed, and is deleted
+// from memory as soon as the clinician finishes, so nothing but the landmarks ever remains.
+function purgePhotos(){ if (privacy()!=='stick') return 0; let n=0; for (const k of Object.keys(S.views)){ const v=S.views[k]; if (v?.src && !v.busy && editing!==k && spineEdit!==k && pelEdit!==k){ v.src=null; n++; } } for (const x of Object.values(S.extra||{})) if (x?.src && exEdit!==x.k){ x.src=null; n++; } return n; }
+function qualityList(k){
+  const e=effView(k); if(!e) return [];
+  const keys=[...keysFor(k).filter(q=>!/Eye|nose|Elb|Wri/.test(q))];
+  return keys.filter(q=>QRANK[e.Q[q]]<2 && !(e.v.pts[q]!==e.P[q])).map(q=>({key:q, q:e.Q[q], why:whyQ(e.v,q)}));
+}
+function renderViewStrip(){
+  const el=$('#viewStrip'); if(!el) return;
+  const cell=(label,v,sub)=>`<div class="vs ${v?'on':''}"><b>${v?'✓':'○'} ${esc(label)}</b><small>${esc(sub)}</small></div>`;
+  el.innerHTML = VIEWS.map(vw=>{ const v=S.views[vw.k]; const ql=v?.pts?qualityList(vw.k):[]; return cell(vw.label, v?.pts, !v?.pts?(vw.plane==='frontal'?'Levels, knees':'Plumb line, curves'):ql.length?`${ql.length} point${ql.length>1?'s':''} to check`:'All points good'); }).join('')
+    + EXTRA.map(x=>{ const d=S.extra?.[x.k]; return cell(x.label, d?.pts&&EX_FIXED(d,x.keys), d?.pts?(EX_FIXED(d,x.keys)?'Measured':'Place the points'):'Optional'); }).join('');
+}
 function renderCaptures(){
   const g=$('#capGrid'); g.innerHTML='';
+  renderViewStrip(); renderClothing();
   for (const vw of VIEWS){
     const v=S.views[vw.k];
     const el=document.createElement('div'); el.className='panel cap';
-    const canSpine = vw.plane==='sag' && v?.pts && !v.busy;
-    el.innerHTML = `<div class="cap-head"><h3>${vw.label}</h3>${v?.pts?`<span class="row" style="gap:6px">${canSpine?`<button class="btn small" data-spine="${vw.k}">${spineEdit===vw.k?'Done':v.spine?'Spine markers':'Add spine markers'}</button>`:''}<button class="btn small" data-edit="${vw.k}">${editing===vw.k?'Done':'Adjust points'}</button></span>`:''}</div>
+    const ready = v?.pts && !v.busy;
+    const canSpine = vw.plane==='sag' && ready, canPel = vw.plane==='frontal' && ready;
+    const ql = ready ? qualityList(vw.k) : [];
+    const ed = editing===vw.k||spineEdit===vw.k||pelEdit===vw.k;
+    el.innerHTML = `<div class="cap-head"><h3>${vw.label}</h3>${ready?`<span class="row" style="gap:6px">${canSpine?`<button class="btn small" data-spine="${vw.k}">${spineEdit===vw.k?'Done':v.spine?'Spine markers':'Add spine markers'}</button>`:''}${canPel?`<button class="btn small" data-pel="${vw.k}">${pelEdit===vw.k?'Done':v.pel?.confirmed?'Pelvis points':'Add pelvis points'}</button>`:''}<button class="btn small ${ql.length&&!ed?'primary':''}" data-edit="${vw.k}">${editing===vw.k?'Done':'Adjust points'}</button></span>`:''}</div>
       ${spineEdit===vw.k?`<p class="note" style="color:var(--spine)">Drag each pink marker onto its skin dot: C7, thoracic apex (most rounded point of the upper back), T12, lumbar apex (deepest point of the low back), PSIS and ASIS. Tap Done when they are in place.</p><button class="btn small" data-spine-clear="${vw.k}">Remove spine markers</button>`:''}
+      ${pelEdit===vw.k?`<p class="note" style="color:var(--spine)">Palpate both ${vw.k==='ant'?'ASIS (front hip bones)':'PSIS (dimples at the low back)'} and drag the two diamonds onto them, over the clothing if needed. ${vw.k==='ant'?'The hip joint centres are then worked out from them, so hips hidden by a saree are measured.':'The pelvic level from behind then uses them.'}</p><button class="btn small" data-pel-clear="${vw.k}">Remove pelvis points</button>`:''}
+      ${editing===vw.k?'<p class="note">Drag a point to move it; the loupe shows it close up. Tap a point to mark it checked. Green: good. Amber: estimated. Red: unclear.</p>':''}
       ${v?.spine && !v.spine.confirmed && spineEdit!==vw.k?'<p class="warn">Spine markers are placed roughly. Tap Spine markers and drag them onto the dots to measure the curves.</p>':''}
       <div class="row" style="gap:6px">
         ${hasCam?`<button class="btn small ${v?'':'primary'}" data-live="${vw.k}">Live guide</button>`:''}
@@ -1390,11 +1747,14 @@ function renderCaptures(){
       </div>
       <input class="vh" id="cam-${vw.k}" type="file" accept="image/*" capture="environment">
       <input class="vh" id="gal-${vw.k}" type="file" accept="image/*">
-      ${v && !v.loading ? `<canvas id="cv-${vw.k}" class="${editing===vw.k||spineEdit===vw.k?'editing':''}"></canvas>` : `<label class="empty" for="gal-${vw.k}">${v?.loading?'Opening photo…':(vw.plane==='frontal'?'Facing the camera':'Side on, '+(vw.s==='l'?'left':'right')+' side toward the camera')+'<br>Tap to choose a full-body photo, or drop or paste one here'}</label>`}
+      ${v && !v.loading ? `<canvas id="cv-${vw.k}" class="${ed?'editing':''}"></canvas>` : `<label class="empty" for="gal-${vw.k}">${v?.loading?'Opening photo…':(vw.plane==='frontal'?'Facing the camera':'Side on, '+(vw.s==='l'?'left':'right')+' side toward the camera')+'<br>Tap to choose a full-body photo, or drop or paste one here'}</label>`}
+      ${ready?`<div class="qlegend"><span><i style="background:${QCOL.good}"></i>Good</span><span><i style="background:${QCOL.est}"></i>Estimated</span><span><i style="background:${QCOL.low}"></i>Unclear</span><span><i class="ck"></i>Checked</span>${v.shots>1?`<span>${v.shots} shots averaged</span>`:''}${!v.src&&!S.example?'<span>Photo deleted, points kept</span>':''}</div>`:''}
       ${v?.busy && !v.loading?'<p class="note">Finding landmarks…</p>':''}
       ${capError[vw.k]?`<p class="warn" style="color:var(--treat)">${esc(capError[vw.k])}</p>`:''}
       ${(v?.checks||[]).map(c=>`<p class="warn">${esc(c)}</p>`).join('')}
-      ${v?.pts && !v.busy && !(v.checks||[]).length ? `<p class="ok-line">${v.src?'Landmarks found. Adjust any point that is off.':'Sample landmarks.'}</p>`:''}`;
+      ${ready&&vw.plane&&['l','r'].some(sd=>{ const kk=vw.plane==='frontal'?sd+'Ank':vw.s+'Ank'; const ee=effView(vw.k); return ee.P[kk]!==v.pts[kk]; })?'<p class="note">Ankles are hidden, so the visible heels anchor the plumb line.</p>':''}
+      ${ql.length?`<p class="warn qwarn">Points to check: ${ql.map(x=>`<b style="color:${QCOL[x.q]}">${esc(nice(x.key))}</b> (${esc(x.why)})`).join(', ')}. Measures that use them are ${ql.some(x=>x.q==='low')?'left out or ':''}shown as estimated until you confirm them.</p>`:''}
+      ${ready && !(v.checks||[]).length && !ql.length ? `<p class="ok-line">${v.src||!S.example?'Landmarks found and all points look good.':'Sample landmarks.'}</p>`:''}`;
     g.appendChild(el);
     for (const id of ['cam-','gal-']) el.querySelector('#'+id+vw.k).addEventListener('change',e=>{ const f=e.target.files?.[0]; e.target.value=''; if(f) loadPhoto(vw.k,f); });
     el.addEventListener('pointerdown',()=>{ activeView=vw.k; });
@@ -1402,42 +1762,85 @@ function renderCaptures(){
     const lv=el.querySelector('[data-live]'); if(lv) lv.onclick=()=>openLive(vw.k,false);
     el.addEventListener('dragover',e=>{ e.preventDefault(); });
     el.addEventListener('drop',e=>{ e.preventDefault(); const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith('image/')); if(f) loadPhoto(vw.k,f); });
-    const eb=el.querySelector('[data-edit]'); if(eb) eb.addEventListener('click',()=>{ spineEdit=null; editing = editing===vw.k?null:vw.k; renderCaptures(); if(!editing) refreshAll(); });
-    const sb=el.querySelector('[data-spine]'); if(sb) sb.addEventListener('click',()=>{ editing=null;
-      if (spineEdit===vw.k){ spineEdit=null; v.spine.confirmed=true; S.summary=null; renderCaptures(); refreshAll(); return; }
+    const done = () => { const n=purgePhotos(); if (n) toast('Photo deleted. Only the stick figure is kept.'); };
+    const eb=el.querySelector('[data-edit]'); if(eb) eb.addEventListener('click',()=>{ spineEdit=null; pelEdit=null; editing = editing===vw.k?null:vw.k; if(!editing) done(); renderCaptures(); if(!editing) refreshAll(); });
+    const sb=el.querySelector('[data-spine]'); if(sb) sb.addEventListener('click',()=>{ editing=null; pelEdit=null;
+      if (spineEdit===vw.k){ spineEdit=null; v.spine.confirmed=true; S.summary=null; done(); renderCaptures(); refreshAll(); return; }
       if (!v.spine) v.spine={...spineDefaults(v.pts,vw.s),confirmed:false}; spineEdit=vw.k; renderCaptures(); });
     const sc=el.querySelector('[data-spine-clear]'); if(sc) sc.addEventListener('click',()=>{ v.spine=null; spineEdit=null; S.summary=null; renderCaptures(); refreshAll(); });
+    const pb=el.querySelector('[data-pel]'); if(pb) pb.addEventListener('click',()=>{ editing=null; spineEdit=null;
+      if (pelEdit===vw.k){ pelEdit=null; v.pel.confirmed=true; v.pel.src=v.pel.src||'manual'; S.summary=null; done(); renderCaptures(); refreshAll(); return; }
+      if (!v.pel || !PEL[vw.k].every(n=>v.pel[n])) v.pel={...pelDefaults(vw.k,v.pts),confirmed:false}; pelEdit=vw.k; renderCaptures(); });
+    const pc=el.querySelector('[data-pel-clear]'); if(pc) pc.addEventListener('click',()=>{ v.pel=null; pelEdit=null; S.summary=null; renderCaptures(); refreshAll(); });
     if (v) drawCapture(vw.k);
   }
+  renderExtras();
+}
+// Photo layer for the screen, after the privacy choice: face blur always; whole-photo blur as a mosaic that keeps the outline.
+function drawPhotoLayer(x,v,k,editingNow){
+  const mode=privacy(); if (!v.src || !$('#showPhoto').checked || (mode==='stick' && !editingNow)) return false;
+  if (mode==='body' && !editingNow){ const t=document.createElement('canvas'); t.width=Math.max(8,Math.round(v.w/28)); t.height=Math.max(8,Math.round(v.h/28)); t.getContext('2d').drawImage(v.src,0,0,t.width,t.height);
+    x.save(); x.imageSmoothingEnabled=true; x.filter='blur(2px)'; x.drawImage(t,0,0,v.w,v.h); x.restore(); }
+  else { x.drawImage(v.src,0,0); if (k) pixelateFace(x,v,k); }
+  x.fillStyle='rgba(255,255,255,.15)'; x.fillRect(0,0,v.w,v.h); return true;
+}
+function loupeGrab(cv,p,R,z=3){ const t=document.createElement('canvas'); t.width=t.height=Math.max(8,Math.round(2*R)); t.getContext('2d').drawImage(cv,p.x-R/z,p.y-R/z,2*R/z,2*R/z,0,0,t.width,t.height); return t; }
+function loupeDraw(x,t,p,R,W,H,text,col){
+  let cx=Math.min(W-R-4,Math.max(R+4,p.x)), cy=p.y-R*1.75; if (cy-R<4) cy=p.y+R*1.75;
+  x.save(); x.shadowColor='rgba(0,0,0,.45)'; x.shadowBlur=R*.25; x.beginPath(); x.arc(cx,cy,R+R*.06,0,7); x.fillStyle='#fff'; x.fill(); x.restore();
+  x.save(); x.beginPath(); x.arc(cx,cy,R,0,7); x.clip(); x.drawImage(t,cx-R,cy-R,2*R,2*R);
+  x.strokeStyle='rgba(0,0,0,.55)'; x.lineWidth=R*.05; x.beginPath(); x.moveTo(cx-R,cy); x.lineTo(cx-R*.18,cy); x.moveTo(cx+R*.18,cy); x.lineTo(cx+R,cy); x.moveTo(cx,cy-R); x.lineTo(cx,cy-R*.18); x.moveTo(cx,cy+R*.18); x.lineTo(cx,cy+R); x.stroke();
+  x.strokeStyle='#fff'; x.lineWidth=R*.022; x.stroke();
+  x.beginPath(); x.arc(cx,cy,R*.11,0,7); x.strokeStyle=col; x.lineWidth=R*.04; x.stroke(); x.restore();
+  x.beginPath(); x.arc(cx,cy,R,0,7); x.strokeStyle=col; x.lineWidth=R*.05; x.stroke();
+  if (text){ x.font=`700 ${R*.2}px sans-serif`; x.textAlign='center'; const ty=cy+R+R*.3; x.lineWidth=R*.07; x.strokeStyle='rgba(0,0,0,.75)'; x.strokeText(text,cx,ty); x.fillStyle='#fff'; x.fillText(text,cx,ty); x.textAlign='start'; }
+}
+function dotQ(x,p,r,q,big,active){
+  x.beginPath(); x.arc(p.x,p.y,big?r*1.15:r*.85,0,Math.PI*2);
+  if (active){ x.fillStyle='#ffffff'; x.fill(); x.lineWidth=r*.45; x.strokeStyle='#111'; x.stroke(); return; }
+  if (q==='est'){ x.fillStyle='rgba(242,177,52,.25)'; x.fill(); x.lineWidth=r*.42; x.strokeStyle=QCOL.est; x.stroke(); }
+  else { x.fillStyle=QCOL[q]||QCOL.good; x.fill(); x.lineWidth=r*.3; x.strokeStyle='#fff'; x.stroke(); }
+  if (q==='sure'){ x.beginPath(); x.moveTo(p.x-r*.42,p.y); x.lineTo(p.x-r*.1,p.y+r*.32); x.lineTo(p.x+r*.45,p.y-r*.35); x.lineWidth=r*.28; x.strokeStyle='#fff'; x.lineCap='round'; x.stroke(); }
+  if (q==='low'){ x.beginPath(); x.moveTo(p.x-r*.35,p.y-r*.35); x.lineTo(p.x+r*.35,p.y+r*.35); x.moveTo(p.x+r*.35,p.y-r*.35); x.lineTo(p.x-r*.35,p.y+r*.35); x.lineWidth=r*.25; x.strokeStyle='#fff'; x.stroke(); }
 }
 function drawCapture(k){
   const v=S.views[k], cv=$('#cv-'+k); if(!cv) return;
   cv.width=v.w; cv.height=v.h; const x=cv.getContext('2d');
   const css = getComputedStyle(document.documentElement); const col = n=>css.getPropertyValue(n).trim();
-  if (v.src && $('#showPhoto').checked){ x.drawImage(v.src,0,0); pixelateFace(x,v,k); x.fillStyle='rgba(255,255,255,.15)'; x.fillRect(0,0,v.w,v.h); }
-  else { x.fillStyle=col('--surface'); x.fillRect(0,0,v.w,v.h); drawGrid(x,v.w,v.h,col('--grid')); }
+  const ed = editing===k||spineEdit===k||pelEdit===k;
+  if (!drawPhotoLayer(x,v,k,ed)) { x.fillStyle=col('--surface'); x.fillRect(0,0,v.w,v.h); drawGrid(x,v.w,v.h,col('--grid')); }
   if (!v.pts) return;
-  const P=v.pts, r=Math.max(v.w,v.h)/110;
+  const P=v.pts, r=Math.max(v.w,v.h)/110, LR=Math.min(v.w,v.h)*0.17;
+  const dragPt = drag && drag.view===k ? (spineEdit===k? v.spine[drag.key] : pelEdit===k? v.pel[drag.key] : P[drag.key]) : null;
+  const lens = dragPt ? loupeGrab(cv,dragPt,LR) : null;
+  const e=effView(k);
   // plumb line
   const vw=VIEWS.find(q=>q.k===k);
-  let px; if (vw.plane==='frontal') px=(P.lAnk.x+P.rAnk.x)/2; else { const m=sagittalMetrics(P,vw.s); px=m._plumbX; }
+  let px; if (vw.plane==='frontal') px=(e.P.lAnk.x+e.P.rAnk.x)/2; else { const m=sagittalMetrics(e.P,vw.s); px=m._plumbX; }
   x.strokeStyle=col('--plumb'); x.lineWidth=r*0.35; x.setLineDash([r*1.2,r*0.8]); x.beginPath(); x.moveTo(px,0); x.lineTo(px,v.h); x.stroke(); x.setLineDash([]);
-  x.strokeStyle='rgba(20,35,43,.85)'; x.lineWidth=r*0.7; x.lineCap='round';
-  for (const [a,b] of bonesFor(k)){ if(P[a]&&P[b]){ x.beginPath(); x.moveTo(P[a].x,P[a].y); x.lineTo(P[b].x,P[b].y); x.stroke(); } }
-  x.strokeStyle='#ffffff'; x.lineWidth=r*0.3;
-  for (const [a,b] of bonesFor(k)){ if(P[a]&&P[b]){ x.beginPath(); x.moveTo(P[a].x,P[a].y); x.lineTo(P[b].x,P[b].y); x.stroke(); } }
-  for (const key of keysFor(k)){ const p=P[key]; if(!p) continue;
-    x.beginPath(); x.arc(p.x,p.y,editing===k?r*1.15:r*0.8,0,Math.PI*2); x.fillStyle = key===drag?.key?col('--treat'):col('--accent'); x.fill(); x.lineWidth=r*0.3; x.strokeStyle='#fff'; x.stroke(); }
+  x.lineCap='round';
+  for (const [w,c] of [[r*0.7,'rgba(20,35,43,.85)'],[r*0.3,'#ffffff']]){ x.strokeStyle=c; x.lineWidth=w;
+    for (const [a,b] of bonesFor(k)){ if(P[a]&&P[b]){ x.beginPath(); x.moveTo(P[a].x,P[a].y); x.lineTo(P[b].x,P[b].y); x.stroke(); } } }
+  // derived hip centres from ASIS points
+  for (const s of ['l','r']){ const h=s+'Hip'; if (e.P[h]!==P[h] && e.P[h]){ x.setLineDash([r*.6,r*.5]); x.strokeStyle='#ffffff'; x.lineWidth=r*.25; x.beginPath(); x.moveTo(P[h].x,P[h].y); x.lineTo(e.P[h].x,e.P[h].y); x.stroke(); x.setLineDash([]); dotQ(x,e.P[h],r*.9,'sure',false,false); } }
+  for (const key of keysFor(k)){ const p=P[key]; if(!p) continue; const q=/Eye|nose/.test(key)?'good':pointQ(v,key);
+    dotQ(x,p,r,q,editing===k,key===drag?.key&&!spineEdit&&!pelEdit); }
   if (v.spine){ const Sp=v.spine, spc=col('--spine');
     x.strokeStyle=spc; x.lineWidth=r*0.45; x.beginPath(); const sp=['C7','T7','T12','L3','PSIS'].map(q=>Sp[q]); x.moveTo(sp[0].x,sp[0].y);
     for (let i=1;i<sp.length-1;i++){ const mx=(sp[i].x+sp[i+1].x)/2, my=(sp[i].y+sp[i+1].y)/2; x.quadraticCurveTo(sp[i].x,sp[i].y,mx,my); } x.lineTo(sp[4].x,sp[4].y); x.stroke();
     x.setLineDash([r*.8,r*.6]); x.beginPath(); x.moveTo(Sp.PSIS.x,Sp.PSIS.y); x.lineTo(Sp.ASIS.x,Sp.ASIS.y); x.stroke(); x.setLineDash([]);
-    for (const q of SPINE){ const p=Sp[q]; x.beginPath(); x.arc(p.x,p.y,spineEdit===k?r*1.1:r*.7,0,7); x.fillStyle=drag?.key===q?col('--treat'):spc; x.fill(); x.lineWidth=r*.3; x.strokeStyle='#fff'; x.stroke();
+    for (const q of SPINE){ const p=Sp[q]; x.beginPath(); x.arc(p.x,p.y,spineEdit===k?r*1.1:r*.7,0,7); x.fillStyle=drag?.key===q?'#fff':spc; x.fill(); x.lineWidth=r*.3; x.strokeStyle='#fff'; x.stroke();
       if (spineEdit===k){ x.font=`600 ${r*1.8}px sans-serif`; x.fillStyle='#fff'; x.strokeStyle='rgba(0,0,0,.7)'; x.lineWidth=r*.45; x.strokeText(q==='T7'?'T apex':q==='L3'?'L apex':q,p.x+r*1.6,p.y+r*.6); x.fillText(q==='T7'?'T apex':q==='L3'?'L apex':q,p.x+r*1.6,p.y+r*.6); } } }
-  if (drag && drag.view===k && !SPINE.includes(drag.key)){ const p=P[drag.key]; x.font=`600 ${r*2.2}px sans-serif`; x.fillStyle='#fff'; x.strokeStyle='rgba(0,0,0,.7)'; x.lineWidth=r*0.5; const t=nice(drag.key); x.strokeText(t,p.x+r*2,p.y-r*2); x.fillText(t,p.x+r*2,p.y-r*2); }
-  if (editing===k || spineEdit===k) bindDrag(cv,k);
+  if (v.pel && PEL[k]){ const spc=col('--spine'); const ps=PEL[k].map(n=>v.pel[n]).filter(Boolean);
+    if (ps.length===2){ x.strokeStyle=spc; x.lineWidth=r*.35; x.setLineDash([r*.8,r*.5]); x.beginPath(); x.moveTo(ps[0].x,ps[0].y); x.lineTo(ps[1].x,ps[1].y); x.stroke(); x.setLineDash([]); }
+    for (const n of PEL[k]){ const p=v.pel[n]; if(!p) continue; const z=pelEdit===k?r*1.2:r*.85; x.beginPath(); x.moveTo(p.x,p.y-z); x.lineTo(p.x+z,p.y); x.lineTo(p.x,p.y+z); x.lineTo(p.x-z,p.y); x.closePath();
+      x.fillStyle=drag?.key===n?'#fff':(v.pel.confirmed?spc:'rgba(194,24,91,.55)'); x.fill(); x.lineWidth=r*.28; x.strokeStyle='#fff'; x.stroke();
+      if (pelEdit===k){ x.font=`600 ${r*1.7}px sans-serif`; x.fillStyle='#fff'; x.strokeStyle='rgba(0,0,0,.7)'; x.lineWidth=r*.45; const t=n.replace('_',' '); x.strokeText(t,p.x+r*1.6,p.y-r*.8); x.fillText(t,p.x+r*1.6,p.y-r*.8); } } }
+  if (lens) loupeDraw(x,lens,dragPt,LR,v.w,v.h, spineEdit===k? SPINE_NAMES[drag.key] : pName(drag.key), spineEdit===k||pelEdit===k? col('--spine') : '#ffd34d');
+  if (ed) bindDrag(cv,k);
 }
 function drawGrid(x,w,h,c){ const s=Math.max(w,h)/24; x.strokeStyle=c; x.lineWidth=1; x.beginPath(); for(let i=0;i<=w;i+=s){x.moveTo(i,0);x.lineTo(i,h);} for(let j=0;j<=h;j+=s){x.moveTo(0,j);x.lineTo(w,j);} x.stroke(); }
+
 function pixelateFace(x,v,k){
   const P=v.pts; if(!P) return;
   const pts=['nose','lEye','rEye','lEar','rEar'].map(n=>P[n]).filter(Boolean); if(!pts.length) return;
@@ -1448,12 +1851,94 @@ function pixelateFace(x,v,k){
   x.save(); x.beginPath(); x.ellipse(cx,cy,R,R*1.2,0,0,Math.PI*2); x.clip(); x.imageSmoothingEnabled=false; x.drawImage(t,cx-R,cy-R*1.2,R*2,R*2.4); x.restore();
 }
 function bindDrag(cv,k){
-  const v=S.views[k]; const isSp = spineEdit===k; const T = isSp? v.spine : v.pts; const keys = isSp? SPINE : keysFor(k);
+  const v=S.views[k]; const isSp = spineEdit===k, isPel = pelEdit===k; const T = isSp? v.spine : isPel? v.pel : v.pts; const keys = isSp? SPINE : isPel? PEL[k] : keysFor(k);
   const toImg = e => { const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)*v.w/b.width, y:(e.clientY-b.top)*v.h/b.height, s:v.w/b.width}; };
-  cv.onpointerdown = e => { const p=toImg(e); let best=null,bd=1e9; for(const key of keys){ const q=T[key]; const d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){bd=d;best=key;} }
-    if (bd < 34*p.s){ drag={view:k,key:best}; cv.setPointerCapture(e.pointerId); drawCapture(k); e.preventDefault(); } };
-  cv.onpointermove = e => { if(!drag||drag.view!==k) return; const p=toImg(e); T[drag.key]={x:Math.max(0,Math.min(v.w,p.x)),y:Math.max(0,Math.min(v.h,p.y))}; drawCapture(k); };
-  cv.onpointerup = cv.onpointercancel = () => { if(drag){ drag=null; if(!isSp) v.manual=true; S.summary=null; drawCapture(k); } };
+  cv.onpointerdown = e => { const p=toImg(e); let best=null,bd=1e9; for(const key of keys){ const q=T[key]; if(!q) continue; const d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){bd=d;best=key;} }
+    if (bd < 34*p.s){ const q=T[best]; drag={view:k,key:best,off:{x:q.x-p.x,y:q.y-p.y},start:p,moved:false}; cv.setPointerCapture(e.pointerId); drawCapture(k); e.preventDefault(); } };
+  // The point keeps its offset from the finger, so it never jumps under the fingertip; the loupe shows where it sits.
+  cv.onpointermove = e => { if(!drag||drag.view!==k) return; const p=toImg(e); if (!drag.moved && Math.hypot(p.x-drag.start.x,p.y-drag.start.y) < 6*p.s) return; drag.moved=true;
+    T[drag.key]={x:Math.max(0,Math.min(v.w,p.x+drag.off.x)),y:Math.max(0,Math.min(v.h,p.y+drag.off.y))}; drawCapture(k); };
+  cv.onpointerup = cv.onpointercancel = ev => { if(!drag) return; const d=drag; drag=null;
+    if (!isSp && !isPel){ v.q=v.q||{}; if (d.moved){ v.q[d.key]='fixed'; v.manual=true; } else if (ev.type==='pointerup'){ if (v.q[d.key]==='fixed') delete v.q[d.key]; else v.q[d.key]='fixed'; } }
+    if (isPel && d.moved && v.pel) v.pel.src='manual';
+    S.summary=null; drawCapture(k); clearTimeout(bindDrag.t); bindDrag.t=setTimeout(()=>{ if(!drag){ renderViewStrip(); const el=$('#cv-'+k)?.closest('.cap'); if(el){ const keep=el.querySelector('canvas'); renderCaptures(); } } },350); };
+}
+
+/* extra screens: feet, arches, Adam's bend */
+let exEdit=null, exDrag=null;
+function exDefaults(x,w,h){ return Object.fromEntries(Object.entries(x.defaults).map(([q,[a,b]])=>[q,{x:a*w,y:b*h}])); }
+async function loadExtra(k,file){
+  const x=EXTRA.find(q=>q.k===k); S.extra=S.extra||{};
+  let img; try{ img=await decodePhoto(file); }catch{ toast('This photo could not be opened. Try a JPG or PNG.'); return; }
+  const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height, sc=Math.min(1,1400/Math.max(iw,ih));
+  const c=document.createElement('canvas'); c.width=Math.round(iw*sc); c.height=Math.round(ih*sc); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const old=S.extra[k]; S.extra[k]={k,w:c.width,h:c.height,src:c,pts:old?.pts&&old.w===c.width?old.pts:exDefaults(x,c.width,c.height),q:{}};
+  exEdit=k; S.summary=null; renderCaptures(); refreshAll();
+}
+function renderExtras(){
+  const g=$('#extraGrid'); if(!g) return; g.innerHTML='';
+  for (const x of EXTRA){ const d=S.extra?.[x.k], done=d?.pts&&EX_FIXED(d,x.keys), ed=exEdit===x.k;
+    const el=document.createElement('div'); el.className='panel cap';
+    el.innerHTML=`<div class="cap-head"><h3>${x.label}</h3>${d?.pts?`<span class="row" style="gap:6px"><button class="btn small ${!done&&!ed?'primary':''}" data-exedit="${x.k}">${ed?'Done':'Place points'}</button><button class="btn small" data-exdel="${x.k}">Remove</button></span>`:''}</div>
+      <p class="note">${esc(x.hint)}.</p>
+      ${ed?`<p class="note" style="color:var(--spine)">${esc(x.help)} Drag each point; tap one to mark it checked.</p>`:''}
+      <div class="row" style="gap:6px"><label class="btn small ${d?'':'primary'}" for="xcam-${x.k}">Take photo</label><label class="btn small" for="xgal-${x.k}">${d?'Replace from gallery':'Choose from gallery'}</label></div>
+      <input class="vh" id="xcam-${x.k}" type="file" accept="image/*" capture="environment"><input class="vh" id="xgal-${x.k}" type="file" accept="image/*">
+      ${d?.pts?`<canvas id="xc-${x.k}" class="${ed?'editing':''}"></canvas>${done?`<p class="ok-line">${esc(extraLine(x.k))}</p>`:`<p class="warn">Place ${x.keys.filter(q=>d.q?.[q]!=='fixed').length} more point${x.keys.filter(q=>d.q?.[q]!=='fixed').length>1?'s':''} to measure.</p>`}`:`<label class="empty" for="xgal-${x.k}">${esc(x.hint)}<br>Tap to choose a photo</label>`}`;
+    g.appendChild(el);
+    for (const id of ['xcam-','xgal-']) el.querySelector('#'+id+x.k).addEventListener('change',ev=>{ const f=ev.target.files?.[0]; ev.target.value=''; if(f) loadExtra(x.k,f); });
+    el.querySelector('[data-exedit]')?.addEventListener('click',()=>{ exEdit = exEdit===x.k?null:x.k; if(!exEdit){ const n=purgePhotos(); if(n) toast('Photo deleted. Only the points are kept.'); } S.summary=null; renderCaptures(); refreshAll(); });
+    el.querySelector('[data-exdel]')?.addEventListener('click',()=>{ delete S.extra[x.k]; if(exEdit===x.k) exEdit=null; S.summary=null; renderCaptures(); refreshAll(); });
+    if (d?.pts) drawExtra(x.k);
+  }
+}
+function extraLine(k){
+  const m=A?.M||{}, f=(key,u='°')=>m[key]?`${fmt(m[key].v)}${u}`:'–';
+  if (k==='feet') return `Rearfoot angle: left ${f('rearfootL')}, right ${f('rearfootR')} (valgus +).`;
+  if (k==='archL'||k==='archR') return `Arch height index ${f(k,'%')} (typical 31 to 37%).`;
+  if (k==='adams') return m.atr?`Trunk rotation ${fmt(m.atr.v)}°, ${m.atr.side} side higher.`:'';
+  return '';
+}
+function drawExtra(k){
+  const x=EXTRA.find(q=>q.k===k), d=S.extra[k], cv=$('#xc-'+k); if(!cv) return;
+  cv.width=d.w; cv.height=d.h; const c=cv.getContext('2d'); const css=getComputedStyle(document.documentElement), col=n=>css.getPropertyValue(n).trim();
+  if (!drawPhotoLayer(c,d,null,exEdit===k)){ c.fillStyle=col('--surface'); c.fillRect(0,0,d.w,d.h); drawGrid(c,d.w,d.h,col('--grid')); }
+  const r=Math.max(d.w,d.h)/90, LR=Math.min(d.w,d.h)*0.2, P=d.pts;
+  const dp = exDrag?.k===k ? P[exDrag.key] : null, lens = dp ? loupeGrab(cv,dp,LR) : null;
+  c.lineCap='round';
+  for (const [a,b] of x.lines){ const A_=P[a],B=P[b]; const ext=k==='feet'?0.35:k==='adams'?0.15:0; const dx=B.x-A_.x, dy=B.y-A_.y;
+    for (const [w,s] of [[r*.75,'rgba(0,0,0,.6)'],[r*.32,'#ffd34d']]){ c.strokeStyle=s; c.lineWidth=w; c.beginPath(); c.moveTo(A_.x-dx*ext,A_.y-dy*ext); c.lineTo(B.x+dx*ext,B.y+dy*ext); c.stroke(); } }
+  if (k==='archL'||k==='archR'){ const {heel,mtp,dorsum}=P, L=dist(heel,mtp)||1, ux=(mtp.x-heel.x)/L, uy=(mtp.y-heel.y)/L, t=(dorsum.x-heel.x)*ux+(dorsum.y-heel.y)*uy, foot={x:heel.x+ux*t,y:heel.y+uy*t};
+    c.setLineDash([r*.8,r*.6]); c.strokeStyle='#fff'; c.lineWidth=r*.3; c.beginPath(); c.moveTo(dorsum.x,dorsum.y); c.lineTo(foot.x,foot.y); c.stroke(); c.setLineDash([]); }
+  if (k==='adams'){ const {hl,hr}=P; c.setLineDash([r*.8,r*.6]); c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=r*.25; c.beginPath(); c.moveTo(Math.min(hl.x,hr.x)-r*6,Math.max(hl.y,hr.y)); c.lineTo(Math.max(hl.x,hr.x)+r*6,Math.max(hl.y,hr.y)); c.stroke(); c.setLineDash([]); }
+  for (const q of x.keys){ const p=P[q]; dotQ(c,p,r,d.q?.[q]==='fixed'?'sure':'est',exEdit===k,exDrag?.key===q&&exDrag.k===k);
+    if (exEdit===k){ c.font=`600 ${r*1.5}px sans-serif`; c.fillStyle='#fff'; c.strokeStyle='rgba(0,0,0,.7)'; c.lineWidth=r*.4; const t=x.names[q]; c.strokeText(t,p.x+r*1.5,p.y-r); c.fillText(t,p.x+r*1.5,p.y-r); } }
+  if (lens) loupeDraw(c,lens,dp,LR,d.w,d.h,x.names[exDrag.key],'#ffd34d');
+  if (exEdit!==k) { cv.onpointerdown=null; return; }
+  const toImg = e => { const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)*d.w/b.width, y:(e.clientY-b.top)*d.h/b.height, s:d.w/b.width}; };
+  cv.onpointerdown = e => { const p=toImg(e); let best=null,bd=1e9; for (const q of x.keys){ const dd=dist(P[q],p); if(dd<bd){bd=dd;best=q;} }
+    if (bd<40*p.s){ exDrag={k,key:best,off:{x:P[best].x-p.x,y:P[best].y-p.y},start:p,moved:false}; cv.setPointerCapture(e.pointerId); drawExtra(k); e.preventDefault(); } };
+  cv.onpointermove = e => { if(!exDrag||exDrag.k!==k) return; const p=toImg(e); if(!exDrag.moved && dist(p,exDrag.start)<6*p.s) return; exDrag.moved=true;
+    P[exDrag.key]={x:Math.max(0,Math.min(d.w,p.x+exDrag.off.x)),y:Math.max(0,Math.min(d.h,p.y+exDrag.off.y))}; drawExtra(k); };
+  cv.onpointerup = cv.onpointercancel = ev => { if(!exDrag) return; const dd=exDrag; exDrag=null; d.q=d.q||{};
+    if (dd.moved) d.q[dd.key]='fixed'; else if (ev.type==='pointerup'){ if(d.q[dd.key]==='fixed') delete d.q[dd.key]; else d.q[dd.key]='fixed'; }
+    S.summary=null; drawExtra(k); clearTimeout(drawExtra.t); drawExtra.t=setTimeout(()=>{ if(!exDrag){ refreshAll(); renderCaptures(); } },400); };
+}
+
+/* clothing, stickers and privacy controls (Capture and Gait) */
+function renderClothing(){
+  for (const id of ['clothCap','clothGait']){ const el=document.getElementById(id); if(!el) continue; const c=clothing(), cl=CLOTHING[c];
+    el.innerHTML = `<div class="clothrow"><label class="field">Clothing<select data-cl="clothing">${Object.entries(CLOTHING).map(([k,o])=>`<option value="${k}" ${k===c?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>
+      <label class="field">Marker stickers<select data-cl="markers">${Object.entries(MARKERS).map(([k,o])=>`<option value="${k}" ${k===(S.patient.markers||'none')?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+      <label class="field">Privacy<select data-cl="privacy">${Object.entries(PRIVACY).map(([k,o])=>`<option value="${k}" ${k===privacy()?'selected':''}>${esc(o)}</option>`).join('')}</select></label></div>
+      ${c!=='fitted'?`<p class="clothtip"><b>${esc(cl.label)} mode.</b> ${esc(cl.tip)} Hidden points show amber and their measures are marked estimated (≈) and kept out of the score until they are confirmed.</p>`:''}
+      ${markerColour()?`<p class="note">${id==='clothGait'?`Put a ${markerColour()} band or sticker on each ankle (outer ankle bone). The feet are then tracked by colour, even under a hem.`:`Put ${markerColour()} stickers on the palpated landmarks: front, both ASIS, centre of each kneecap and mid-ankle; back, both PSIS, back of each knee and mid-heel; sides, ear, shoulder tip, greater trochanter, outer knee joint line and outer ankle bone. Points snap to the stickers by themselves. Choose a colour that differs from the clothing.`}</p>`:''}
+      ${privacy()!=='face'?`<p class="note">${privacy()==='body'?'The photo is shown as a soft mosaic: the outline stays, the person can\'t be recognised.':'Photos show only while you place points, then they are deleted and only the stick figure stays.'} Photos are never saved or put in reports.</p>`:''}`;
+    el.querySelectorAll('[data-cl]').forEach(s=>s.onchange=()=>{ const f=s.dataset.cl;
+      if (f==='privacy'){ S.privacy=s.value; store.set('mp.privacy',S.privacy); document.documentElement.dataset.privacy=S.privacy; }
+      else { S.patient[f]=s.value; if (f==='markers' && markerColour()) for (const k of Object.keys(S.views)) if (S.views[k]?.src&&S.views[k].pts){ const r=snapMarkers(k); if(r) toast(r.found.length?`${r.found.length} sticker${r.found.length>1?'s':''} found on the ${VIEWS.find(q=>q.k===k).label.toLowerCase()} photo.`:'No stickers of that colour found near the landmarks.'); } }
+      S.summary=null; S.gait.summary=null; renderCaptures(); refreshAll(); });
+  }
 }
 
 /* ---------------- SVG graphics ---------------- */
@@ -1482,17 +1967,19 @@ function radarSVG(regions,pal,prev){
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
 function asymRows(A){
-  const M=A.M, rows=[];
+  const M=A.M, rows=[], ok=m=>m&&!m.est, good=m=>m&&QRANK[m.q||'good']>=2;
   const add=(label,l,r,unit,lv,rv)=>{ if(l==null||r==null) return; const asym = (lv!=null&&rv!=null&&(lv+rv)>0)? Math.abs(lv-rv)/((lv+rv)/2)*100 : null; rows.push({label,l,r,unit,asym,diff:Math.abs(l-r)}); };
-  if (M.kneeFrontL&&M.kneeFrontR) add('Knee frontal (+valgus)', (M.kneeFrontL.dir==='valgus'?1:-1)*M.kneeFrontL.v, (M.kneeFrontR.dir==='valgus'?1:-1)*M.kneeFrontR.v,'°', M.kneeFrontL.interior, M.kneeFrontR.interior);
-  if (M.kneeSagL&&M.kneeSagR) add('Knee sagittal (+flexion)', M.kneeSagL.signed, M.kneeSagR.signed,'°', M.kneeSagL.interior, M.kneeSagR.interior);
+  if (ok(M.kneeFrontL)&&ok(M.kneeFrontR)) add('Knee frontal (+valgus)', (M.kneeFrontL.dir==='valgus'?1:-1)*M.kneeFrontL.v, (M.kneeFrontR.dir==='valgus'?1:-1)*M.kneeFrontR.v,'°', M.kneeFrontL.interior, M.kneeFrontR.interior);
+  if (ok(M.kneeSagL)&&ok(M.kneeSagR)) add('Knee sagittal (+flexion)', M.kneeSagL.signed, M.kneeSagR.signed,'°', M.kneeSagL.interior, M.kneeSagR.interior);
   const sl=A.sg.l, sr=A.sg.r;
-  if (sl?.fwdHead && sr?.fwdHead) add('Forward head angle', sl.fwdHead.signed, sr.fwdHead.signed,'°', 90-sl.fwdHead.signed, 90-sr.fwdHead.signed);
-  if (sl?.shoulderPlumb && sr?.shoulderPlumb) add('Shoulder to plumb (+fwd)', sl.shoulderPlumb.signed, sr.shoulderPlumb.signed,'%', null,null);
-  const f = S.views.ant?.pts || S.views.post?.pts;
-  if (f){ const H = mid(f.lAnk,f.rAnk).y - mid(f.lEar,f.rEar).y; const ht=p=>(mid(f.lAnk,f.rAnk).y-p.y)/H*100;
-    add('Shoulder height', ht(f.lSh), ht(f.rSh), '%', ht(f.lSh), ht(f.rSh));
-    add('Hip height', ht(f.lHip), ht(f.rHip), '%', ht(f.lHip), ht(f.rHip)); }
+  if (good(sl?.fwdHead) && good(sr?.fwdHead)) add('Forward head angle', sl.fwdHead.signed, sr.fwdHead.signed,'°', 90-sl.fwdHead.signed, 90-sr.fwdHead.signed);
+  if (good(sl?.shoulderPlumb) && good(sr?.shoulderPlumb)) add('Shoulder to plumb (+fwd)', sl.shoulderPlumb.signed, sr.shoulderPlumb.signed,'%', null,null);
+  const e = effView('ant') || effView('post');
+  if (e){ const f=e.P, Q=e.Q, H = mid(f.lAnk,f.rAnk).y - mid(f.lEar,f.rEar).y; const ht=p=>(mid(f.lAnk,f.rAnk).y-p.y)/H*100;
+    if (QRANK[Q.lSh]>=2&&QRANK[Q.rSh]>=2) add('Shoulder height', ht(f.lSh), ht(f.rSh), '%', ht(f.lSh), ht(f.rSh));
+    if (QRANK[Q.lHip]>=2&&QRANK[Q.rHip]>=2) add('Hip height', ht(f.lHip), ht(f.rHip), '%', ht(f.lHip), ht(f.rHip)); }
+  if (ok(M.rearfootL)&&ok(M.rearfootR)) add('Rearfoot (+valgus)', M.rearfootL.v, M.rearfootR.v,'°', null, null);
+  if (ok(M.archL)&&ok(M.archR)) add('Arch height index', M.archL.v, M.archR.v,'%', M.archL.v, M.archR.v);
   return rows;
 }
 function asymSVG(rows,pal){
@@ -1558,7 +2045,8 @@ function figureSVG(k,A,pal){
   for (const [a,b] of bonesFor(k)) if(P[a]&&P[b]) g+=`<line x1="${P[a].x}" y1="${P[a].y}" x2="${P[b].x}" y2="${P[b].y}" style="stroke:${pal.bone};stroke-width:${sw*3.2};stroke-linecap:round"/>`;
   const regionOf = q => /Ear|nose|Eye/.test(q)?'head':/Sh/.test(q)?'shoulder':/Hip/.test(q)?'pelvis':/Knee/.test(q)?'knee':/Ank|Heel|Toe/.test(q)?'ankle':null;
   for (const q of keys){ if(/Eye|nose/.test(q)) continue; const rg=regionOf(q); const st=rg? A.regions.find(r=>r.k===rg)?.status : null;
-    g+=`<circle cx="${P[q].x}" cy="${P[q].y}" r="${sw*4.5}" style="fill:${rg?STC(pal,st):pal.bone};stroke:${pal.bg};stroke-width:${sw*1.2}"/>`; }
+    const pq=pointQ(v,q); g+= QRANK[pq]<2 ? `<circle cx="${P[q].x}" cy="${P[q].y}" r="${sw*4.5}" style="fill:${pal.bg};stroke:${pal.muted};stroke-width:${sw*1.4};stroke-dasharray:${sw*2} ${sw*1.5}"/>`
+      : `<circle cx="${P[q].x}" cy="${P[q].y}" r="${sw*4.5}" style="fill:${rg?STC(pal,st):pal.bone};stroke:${pal.bg};stroke-width:${sw*1.2}"/>`; }
   if (v.spine?.confirmed){ const Sp=v.spine, sp=['C7','T7','T12','L3','PSIS'].map(q=>Sp[q]); let d=`M${sp[0].x} ${sp[0].y}`;
     for (let i=1;i<sp.length-1;i++) d+=` Q${sp[i].x} ${sp[i].y} ${(sp[i].x+sp[i+1].x)/2} ${(sp[i].y+sp[i+1].y)/2}`; d+=` L${sp[4].x} ${sp[4].y}`;
     const sc = st => STC(pal, A.regions.find(r=>r.k===st)?.status);
@@ -1594,7 +2082,11 @@ let A=null;
 function refreshAll(){ A = analyse(); GA = gaitAnalyse(); renderAnalysis(); renderGait(); renderReport(); renderProgress(); if(EMBED) updateEmbedBar(); }
 function renderAnalysis(){
   const used = VIEWS.filter(v=>S.views[v.k]?.pts).map(v=>v.label);
-  $('#viewsUsed').textContent = used.length? `Views used: ${used.join(', ')}` : 'Add photos in Capture to start.';
+  const nMiss=Object.keys(A.missing||{}).length;
+  $('#viewsUsed').textContent = used.length? `Views used: ${used.join(', ')}. Score from ${A.nScored} measure${A.nScored===1?'':'s'}${A.nEst?`; ${A.nEst} estimated (≈) and not scored`:''}${nMiss?`; ${nMiss} left out (unclear points)`:''}.${clothing()!=='fitted'?` ${CLOTHING[clothing()].short} mode.`:''}` : 'Add photos in Capture to start.';
+  $('#riskmap').innerHTML = riskMapSVG(A,SCREEN);
+  $('#risklist').innerHTML = A.risks.length ? A.risks.map(r=>`<li class="st-${r.sev}"><b>${esc(r.label)}</b><span class="chip s-${r.sev}">${label(r.sev)}</span><p>${esc(r.why)}</p></li>`).join('') : '<li class="st-ok"><b>No risk areas from the measured values.</b></li>';
+  const sy=A.symmetry; $('#symm').innerHTML = sy ? `<div class="symhead"><b class="num" style="color:var(--${sy.score>=80?'ok':sy.score>=60?'train':'treat'})">${Math.round(sy.score)}</b><span>/ 100</span></div>${sy.parts.map(([l,v])=>`<div class="symrow"><span>${esc(l)}</span><i><b style="width:${Math.round(v)}%;background:var(--${v>=80?'ok':v>=60?'train':'treat'})"></b></i><span class="num">${Math.round(v)}</span></div>`).join('')}<p class="note">100 means the two sides match. Built from head, shoulder and pelvic levels, side shift and left-right joint differences.</p>` : '<p class="note">Add a front or back photo to score symmetry.</p>';
   $('#dial').innerHTML = dialSVG(A.overall,SCREEN);
   $('#patterns').innerHTML = A.patterns.length? `<div class="row" style="gap:6px">${A.patterns.map(([s,t])=>`<span class="chip s-${s}">${esc(t)}</span>`).join('')}</div>` : '';
   $('#bodymap').innerHTML = bodyMapSVG(A,SCREEN);
@@ -1609,36 +2101,143 @@ function renderAnalysis(){
     const lines = r.ms.filter(k=>A.M[k].sev!=='ok').map(k=>`<li>${esc(plainText(k,A.M[k]))}</li>`).join('');
     return `<div class="region st-${st}"><div class="row" style="justify-content:space-between"><b>${r.label}</b>
       <span class="row" style="gap:6px"><span class="num note">${r.score==null?'':Math.round(r.score)}</span><button class="chip s-${st}" data-cycle="${r.k}" title="Change status">${label(st)}${S.overrides[r.k]?' · edited':''}</button></span></div>
-      ${r.ms.length? (lines?`<ul>${lines}</ul>`:'<p class="note">Within normal range.</p>') : '<p class="note">Needs a photo of this view.</p>'}
+      ${r.ms.length? (lines?`<ul>${lines}</ul>`:'<p class="note">Within normal range.</p>') : r.metrics.some(k=>A.missing?.[k])? `<p class="note">Left out: ${esc([...new Set(r.metrics.flatMap(k=>A.missing[k]||[]))].join(', '))} unclear. Confirm the points to measure.</p>` : '<p class="note">Needs a photo of this view.</p>'}
+      ${r.est?.length&&r.score==null?'<p class="note">Estimated only: confirm the covered points to score this region.</p>':''}
       ${(st==='train'||st==='treat')? `<div style="display:grid;gap:6px">${[0,1,2].map(i=>`<input id="ex-${r.k}-${i}" data-ex="${r.k}" data-i="${i}" value="${esc(ex[i]||'')}" placeholder="Exercise ${i+1}">`).join('')}</div>`:''}
     </div>`;}).join('');
   $('#regions').querySelectorAll('[data-cycle]').forEach(b=>b.onclick=()=>{ const k=b.dataset.cycle; const r=A.regions.find(x=>x.k===k); const order=['ok','train','treat']; const next=order[(order.indexOf(r.status)+1)%3]; if(next===r.auto) delete S.overrides[k]; else S.overrides[k]=next; S.summary=null; refreshAll(); });
   $('#regions').querySelectorAll('[data-ex]').forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.ex; const r=A.regions.find(x=>x.k===k); const cur=[...exercisesFor(r,A.M)]; cur[+inp.dataset.i]=inp.value; S.exercises[k]=cur; renderReport(); });
   // table
   const rows = Object.keys(METRICS).filter(k=>A.M[k]).map(k=>{ const m=A.M[k], n=S.norms[METRICS[k].norm];
-    return `<tr><td>${esc(METRICS[k].label||n.label)}</td><td class="num">${fmt(m.v)}${n.unit}</td><td class="num">${n.lo!=null?`${n.lo}–${n.hi}`:'≤'+n.n}${n.unit}</td><td><span class="chip s-${m.sev}">${label(m.sev)}</span></td><td>${esc(plainText(k,m))}</td></tr>`; }).join('');
-  $('#mtable').innerHTML = `<thead><tr><th>Measure</th><th>Value</th><th>Normal</th><th>Status</th><th>What it means</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No measurements yet.</td></tr>'}</tbody>`;
+    return `<tr${m.est?' class="estrow"':''}><td>${esc(METRICS[k].label||n.label)}</td><td class="num">${m.est?'≈ ':''}${fmt(m.v)}${n.unit}</td><td class="num">${n.lo!=null?`${n.lo}–${n.hi}`:'≤'+n.n}${n.unit}</td><td><span class="chip s-${m.sev}">${label(m.sev)}</span></td><td>${esc(plainText(k,m))}</td></tr>`; }).join('');
+  const missRows = Object.entries(A.missing||{}).filter(([k])=>METRICS[k]).map(([k,w])=>`<tr class="estrow"><td>${esc(METRICS[k].label||S.norms[METRICS[k].norm].label)}</td><td class="num">–</td><td></td><td><span class="chip s-na">Left out</span></td><td>${esc(w.length?`Not measured: ${w.join(', ')} unclear.`:'Not measured.')}</td></tr>`).join('');
+  $('#mtable').innerHTML = `<thead><tr><th>Measure</th><th>Value</th><th>Normal</th><th>Status</th><th>What it means</th></tr></thead><tbody>${rows+missRows||'<tr><td colspan="5">No measurements yet.</td></tr>'}</tbody>`;
   // compare
   if (S.previous){
     $('#comparePanel').hidden=false;
     const pr=S.previous; const rowsC = A.regions.map(r=>{ const b=pr.regionScores?.[r.k]; const d = (r.score!=null&&b!=null)? r.score-b : null;
       return `<tr><td>${r.label}</td><td class="num">${b==null?'–':Math.round(b)}</td><td class="num">${r.score==null?'–':Math.round(r.score)}</td><td class="num" style="color:${d==null?'inherit':d>=0?'var(--ok)':'var(--treat)'}">${d==null?'–':(d>=0?'+':'')+Math.round(d)}</td></tr>`; }).join('');
     const d0 = (A.overall!=null&&pr.overall!=null)? A.overall-pr.overall : null;
-    $('#compare').innerHTML = `<div class="tablewrap"><table><thead><tr><th>Region</th><th>Before (${esc(pr.patient?.date||'')})</th><th>Now</th><th>Change</th></tr></thead><tbody>${rowsC}
+    const ovs = VIEWS.filter(v=>pr.views?.[v.k]?.pts && S.views[v.k]?.pts);
+    $('#compare').innerHTML = (ovs.length?`<p class="note">Grey dashed: before (${esc(pr.patient?.date||'')}). Blue: now. Both scaled to the same height and lined up on the plumb line.</p><div class="prfigs">${ovs.map(v=>`<figure>${overlaySVG(v.k,pr.views[v.k],S.views[v.k],SCREEN)}<figcaption>${v.label}</figcaption></figure>`).join('')}</div>`:'') + `<div class="tablewrap"><table><thead><tr><th>Region</th><th>Before (${esc(pr.patient?.date||'')})</th><th>Now</th><th>Change</th></tr></thead><tbody>${rowsC}
       <tr><td><b>Overall</b></td><td class="num">${pr.overall==null?'–':Math.round(pr.overall)}</td><td class="num">${A.overall==null?'–':Math.round(A.overall)}</td><td class="num"><b>${d0==null?'–':(d0>=0?'+':'')+Math.round(d0)}</b></td></tr></tbody></table></div>`;
   } else $('#comparePanel').hidden=true;
 }
-const label = s => ({ok:'Normal',train:'Train',treat:'Treat',na:'No data'})[s];
+const label = s => ({ok:'Normal',train:'Train',treat:'Treat',na:'No data',est:'Estimated'})[s];
 function renderNorms(){
   $('#norms').innerHTML = `<div class="normrow" style="font-weight:600"><span>Measure</span><span>Normal ≤</span><span>Mild ≤</span></div><span></span>` +
     Object.entries(S.norms).filter(([,n])=>n.lo==null).map(([k,n])=>`<div class="normrow"><span>${n.label} (${n.unit})</span><input id="n-${k}-n" type="number" step="0.5" value="${n.n}" data-nk="${k}" data-f="n"><input id="n-${k}-m" type="number" step="0.5" value="${n.m}" data-nk="${k}" data-f="m"></div>`).join('') +
-    `<div class="normrow" style="grid-template-columns:1fr 56px 56px 56px;font-weight:600;margin-top:6px"><span>Spine curves</span><span>From</span><span>To</span><span>Margin</span></div><span></span>` +
+    `<div class="normrow" style="grid-template-columns:1fr 56px 56px 56px;font-weight:600;margin-top:6px"><span>Ranges</span><span>From</span><span>To</span><span>Margin</span></div><span></span>` +
     Object.entries(S.norms).filter(([,n])=>n.lo!=null).map(([k,n])=>`<div class="normrow" style="grid-template-columns:1fr 56px 56px 56px"><span>${n.label} (${n.unit})</span>${['lo','hi','m'].map(f=>`<input id="n-${k}-${f}" type="number" step="0.5" value="${n[f]}" data-nk="${k}" data-f="${f}">`).join('')}</div>`).join('');
   $('#norms').querySelectorAll('input').forEach(i=>i.onchange=()=>{ const v=parseFloat(i.value); if(isFinite(v)&&(v>0||i.dataset.f==='lo')){ S.norms[i.dataset.nk][i.dataset.f]=v; store.set('mp.norms',S.norms); S.summary=null; refreshAll(); } });
 }
 
 /* ---------------- gait from video ---------------- */
 const GK = ['nose','lSh','rSh','lHip','rHip','lKnee','rKnee','lAnk','rAnk','lHeel','rHeel','lToe','rToe'];
+
+/* ---------------- gait: point confidence, ankle bands, timed tests ---------------- */
+const GKA = [...GK,'lElb','rElb','lWri','rWri'];
+const GDEPS = {cadence:['Heel'],speed:['Heel'],stepLen:['Heel'],stepTimeAsym:['Heel'],stepLenAsym:['Heel'],stance:['Heel','Toe'],kneeSwing:['Hip','Knee','Ank'],kneeIC:['Hip','Knee','Ank'],
+  hipExt:['Hip','Knee'],hipFlex:['Hip','Knee'],trunkLean:['Sh','Hip'],footAngle:['Heel','Toe'],armSwing:['Sh','Wri'],armAsym:['Sh','Wri'],pelvicDrop:['Hip'],dynValgus:['Hip','Knee','Ank'],trunkSway:['Sh','Hip'],stepWidth:['Ank']};
+function gaitPointQ(G,key){
+  if (!G || G.synthetic) return covered(key)?'est':'good';
+  if (G.bands?.[key]) return 'sure';
+  const vs=G.frames.filter(Boolean).map(f=>f[key]?.v).filter(v=>v!=null); if (!vs.length) return 'low';
+  const med=median(vs); let r = med>=0.75?'good':med>=0.5?'est':'low';
+  if (covered(key) && r==='good') r='est'; return r;
+}
+function gaitMeasureQ(k){
+  const g=GM[k]; if (!g || g.v==='timed') return {q:'sure',weak:[]};
+  const G=S.gait[g.v]; const base=g.n, side=/[LR]$/.test(k)&&!/^pelvicDrop/.test(k)?k.slice(-1).toLowerCase():null;
+  const keys=(GDEPS[base]||[]).flatMap(d=>side?[side+d]:['l'+d,'r'+d]);
+  const qs=keys.map(key=>[key,gaitPointQ(G,key)]); return {q:worstQ(qs.map(x=>x[1])), weak:qs.filter(x=>QRANK[x[1]]<2).map(x=>x[0])};
+}
+// Coloured ankle bands: inside a small box around each ankle, the colour blob replaces the model's ankle.
+function bandSnap(cx,P,W,H,hits){
+  const col=markerColour(); if(!col||!P) return;
+  for (const s of ['l','r']){ const a=P[s+'Ank']; if(!a) continue; const R=Math.round(H*0.07), x0=Math.max(0,Math.round(a.x-R)), y0=Math.max(0,Math.round(a.y-R)), w=Math.min(W-x0,2*R), h=Math.min(H-y0,2*R); if(w<4||h<4) continue;
+    const d=cx.getImageData(x0,y0,w,h).data; let n=0,sx=0,sy=0;
+    for (let j=0,i=0;j<w*h;j++,i+=4) if (markerHit(d[i],d[i+1],d[i+2],col)){ n++; sx+=j%w; sy+=(j/w)|0; }
+    if (n>=Math.max(6,(H*0.006)**2)){ P[s+'Ank']={x:x0+sx/n,y:y0+sy/n,v:1,m:1}; if(hits) hits[s]=(hits[s]||0)+1; } }
+}
+function bandsFrom(hits,n){ if(!hits||!n) return null; const b={}; for (const s of ['l','r']) if ((hits[s]||0)>=n*0.6) b[s+'Ank']=true; return Object.keys(b).length?b:null; }
+
+// Timed tests: 10 m (or 4 to 10 m) walk and Timed Up and Go, with a tap timer or the camera.
+const TM = {state:'',t0:0,base:null,hist:[],gates:[0.15,0.85],last:null,stood:false,sitSince:null,from:null};
+function timerReset(){ Object.assign(TM,{state:'wait',t0:0,base:null,hist:[],last:null,stood:false,sitSince:null,from:null,still:0}); }
+function timedAdd(kind,secs){
+  if (!(secs>0.5&&secs<600)) return;
+  S.timed=S.timed||{}; const T=S.timed[kind]=S.timed[kind]||{trials:[]}; if (kind==='walk') T.dist=T.dist||10;
+  T.trials.push(+secs.toFixed(2)); if (T.trials.length>3) T.trials.shift();
+  if (S.example) S.example=false; S.gait.summary=null; refreshAll();
+}
+function timerStep(P,now){
+  const t=now/1000, hint=$('#liveHint'), chk=$('#liveChecks');
+  const show = (h,c) => { hint.textContent=h; chk.innerHTML=c; };
+  if (TM.state==='done') return;
+  if (LV.mode==='walk'){
+    const xr = P ? (P.lHip.x+P.rHip.x)/2 : null, x = xr==null?null:(LV.facing==='user'?1-xr:xr), [g1,g2]=TM.gates;
+    if (x!=null && TM.last && t-TM.last[1]<0.5){ const [px,pt]=TM.last; const cross=g=>(px-g)*(x-g)<0 ? pt+(t-pt)*(g-px)/((x-px)||1e-6) : null;
+      if (TM.state==='armed'){ for (const g of [g1,g2]){ const c=cross(g); if(c!=null){ TM.state='run'; TM.t0=c; TM.from=g; beep(988); break; } } }
+      else if (TM.state==='run'){ const c=cross(TM.from===g1?g2:g1); if (c!=null){ timerDone('walk',c-TM.t0); return; } } }
+    if (x!=null){ TM.last=[x,t]; if (TM.state==='wait') TM.state='armed'; }
+    const dist=S.timed?.walk?.dist||10;
+    if (TM.state==='run') show(`Timing… the patient is between the gates (${dist} m).`, `<span class="ok">● ${(t-TM.t0).toFixed(1)} s</span>`);
+    else show(x==null?'Waiting for the patient to come into view.':'Ready. The timer starts as the hips cross the first gate line and stops at the second.', `<span class="${x!=null?'ok':''}">${x!=null?'✓ ':''}Patient in view</span><span>Tap the screen to move the nearer gate</span><span>Gates ${dist} m apart</span>`);
+    return;
+  }
+  // Timed Up and Go, filmed side on with the chair in view
+  if (!P){ if (TM.state==='run') show('Timing… patient out of view, keep going.', `<span class="ok">● ${(t-TM.t0).toFixed(1)} s</span>`); else show('Film side on, with the patient sitting in the chair and the whole body in view.',''); return; }
+  const hip=mid(P.lHip,P.rHip), sh=mid(P.lSh,P.rSh), ank=mid(P.lAnk,P.rAnk), leg=Math.max(0.05,dist(hip,ank));
+  const sd = (P.lKnee.v??1)>=(P.rKnee.v??1)?'l':'r', knee=180-ang3(P[sd+'Hip'],P[sd+'Knee'],P[sd+'Ank']);
+  TM.hist.push([t,hip.y,hip.x,sh.x,sh.y]); while (TM.hist.length && t-TM.hist[0][0]>1) TM.hist.shift();
+  const ys=TM.hist.map(h=>h[1]), still = TM.hist.length>5 && Math.max(...ys)-Math.min(...ys) < 0.012, seated = knee>55;
+  if (TM.state==='wait' || TM.state==='armed'){
+    if (seated && still && TM.state==='wait'){ TM.state='armed'; TM.base={y:hip.y,x:hip.x,shx:sh.x,shy:sh.y,leg}; beep(880); }
+    if (TM.state==='armed' && TM.base && (Math.hypot(sh.x-TM.base.shx,sh.y-TM.base.shy)>0.035 || TM.base.y-hip.y>0.03)){ TM.state='run'; TM.t0=t; TM.stood=false; TM.sitSince=null; beep(988); }
+    show(TM.state==='armed'?'Ready. Say "Go": the timer starts on the first movement.':'Sit the patient back in the chair, feet flat, back against the chair. Hold still.', `<span class="${seated?'ok':''}">${seated?'✓ ':''}Seated</span><span class="${still?'ok':''}">${still?'✓ ':''}Still</span>`);
+    return;
+  }
+  if (TM.state==='run'){
+    const B=TM.base; if (B.y-hip.y > 0.25*B.leg) TM.stood=true;
+    const back = TM.stood && hip.y > B.y-0.07*B.leg && Math.abs(hip.x-B.x) < 0.15 && seated;
+    if (back){ if (TM.sitSince==null) TM.sitSince=t; if (t-TM.sitSince>=0.3){ timerDone('tug',TM.sitSince-TM.t0); return; } } else TM.sitSince=null;
+    show(TM.stood?'Timing… stops when the patient sits back down.':'Timing… standing up.', `<span class="ok">● ${(t-TM.t0).toFixed(1)} s</span>${TM.stood?'<span class="ok">✓ Stood up</span>':''}`);
+  }
+}
+function timerDone(kind,secs){
+  TM.state='done'; beep(1568,.25); timedAdd(kind,secs); liveMsg(`${secs.toFixed(2)} s recorded`);
+  setTimeout(()=>{ if (LV.mode===kind){ liveMsg(''); timerReset(); } },2600);
+}
+let tapT=null, tapRaf=0;
+function renderTimed(){
+  const el=$('#timedPanel'); if(!el) return; const T=S.timed||{}, w=T.walk||{trials:[]}, g=T.tug||{trials:[]}, dist=w.dist||10;
+  const mw=mean(w.trials), mg=mean(g.trials), age=+S.patient.age||null;
+  const tugNote = mg==null?'' : mg>13.5?'Over 13.5 s: higher risk of falls.' : mg>10?'10 to 13.5 s: slower than typical; check balance and strength.' : 'Under 10 s: typical for independent adults.';
+  const spd = mw?dist/mw:null, spdNote = spd==null?'' : spd<0.4?'Under 0.4 m/s: household walking only.' : spd<0.8?'0.4 to 0.8 m/s: limited community walking.' : spd<1.0?'0.8 to 1.0 m/s: community walking, below typical.' : 'Typical community walking speed.';
+  const chips=(kind,arr)=>arr.map((s,i)=>`<span class="chip s-ok">${s.toFixed(2)} s<button class="xbtn" data-tdel="${kind}:${i}" aria-label="Remove this trial">×</button></span>`).join('');
+  el.innerHTML=`<h2>Timed tests</h2>
+    <div class="grid2">
+      <div class="tcard"><div class="row" style="justify-content:space-between"><h3>Walking speed</h3><label class="row" style="gap:6px">Distance<select id="twDist" style="width:auto">${[4,5,6,10].map(d=>`<option value="${d}" ${d===dist?'selected':''}>${d} m</option>`).join('')}</select></label></div>
+        <div class="tbig"><b>${spd==null?'–':fmt(spd,2)}</b><span>m/s</span>${mw?`<small>${fmt(mw,2)} s over ${dist} m${w.trials.length>1?`, mean of ${w.trials.length}`:''}</small>`:''}</div>
+        ${spdNote?`<p class="note">${spdNote}</p>`:''}<div class="row" style="gap:6px">${chips('walk',w.trials)}</div>
+        <div class="row" style="gap:6px"><button class="btn small primary" data-tap="walk">${tapT?.kind==='walk'?'Stop':'Tap timer'}</button>${hasCam?'<button class="btn small" data-tcam="walk">Camera gates</button>':''}</div>
+        <p class="note">Mark ${dist} m on the floor with 2 m extra before and after, so the patient is at steady speed. Tap timer: start as the first foot crosses the start line, stop at the finish. Camera gates: phone in landscape, side on, far enough back to see both marks; line the two gate lines up with them.</p></div>
+      <div class="tcard"><h3>Timed Up and Go</h3>
+        <div class="tbig"><b>${mg==null?'–':fmt(mg,1)}</b><span>s</span>${g.trials.length?`<small>${g.trials.length>1?`mean of ${g.trials.length} trials`:'one trial'}</small>`:''}</div>
+        ${tugNote?`<p class="note">${tugNote}</p>`:''}<div class="row" style="gap:6px">${chips('tug',g.trials)}</div>
+        <div class="row" style="gap:6px"><button class="btn small primary" data-tap="tug">${tapT?.kind==='tug'?'Stop':'Tap timer'}</button>${hasCam?'<button class="btn small" data-tcam="tug">Camera auto timer</button>':''}</div>
+        <p class="note">Standard chair with arms, a line 3 m away, usual footwear and walking aid. On "Go" the patient stands, walks to the line, turns, walks back and sits. The camera timer films side on with the chair in view: it starts on the first movement and stops when the patient is seated again.</p></div>
+    </div>
+    <div class="tclock" id="tclock" ${tapT?'':'hidden'}></div>`;
+  $('#twDist').onchange=e=>{ S.timed=S.timed||{}; S.timed.walk=S.timed.walk||{trials:[]}; S.timed.walk.dist=+e.target.value; S.gait.summary=null; refreshAll(); };
+  el.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=()=>{ const [k,i]=b.dataset.tdel.split(':'); S.timed[k].trials.splice(+i,1); S.gait.summary=null; refreshAll(); });
+  el.querySelectorAll('[data-tap]').forEach(b=>b.onclick=()=>{ const k=b.dataset.tap;
+    if (tapT?.kind===k){ const s=(performance.now()-tapT.t0)/1000; tapT=null; cancelAnimationFrame(tapRaf); timedAdd(k,s); toast(`${s.toFixed(2)} s recorded.`); return; }
+    tapT={kind:k,t0:performance.now()}; renderTimed(); const tick=()=>{ const c=$('#tclock'); if(!tapT||!c) return; c.hidden=false; c.textContent=((performance.now()-tapT.t0)/1000).toFixed(2)+' s'; tapRaf=requestAnimationFrame(tick); }; tick(); });
+  el.querySelectorAll('[data-tcam]').forEach(b=>b.onclick=()=>{ timerReset(); openLive(b.dataset.tcam,false,b.dataset.tcam); });
+}
+
 const GVIEWS = [{k:'side',label:'Side view',hint:'Walking across the frame, side on'},{k:'back',label:'Back view',hint:'Walking straight away from the camera'}];
 const GAIT_NORMS = {
   cadence:{label:'Cadence',unit:' steps/min',lo:100,hi:125,mild:10,d:0},
@@ -1656,6 +2255,10 @@ const GAIT_NORMS = {
   dynValgus:{label:'Dynamic knee valgus',unit:'°',lo:0,hi:8,mild:5,d:0},
   trunkSway:{label:'Trunk side lean',unit:'°',lo:0,hi:4,mild:3,d:1},
   stepWidth:{label:'Step width',unit:' × hip',lo:.3,hi:1.3,mild:.25,d:2},
+  footAngle:{label:'Foot angle at heel strike (toe up +)',unit:'°',lo:8,hi:30,mild:8,d:0},
+  armSwing:{label:'Arm swing range',unit:'°',lo:20,hi:60,mild:10,d:0},
+  armAsym:{label:'Arm swing asymmetry',unit:'%',lo:0,hi:25,mild:15,d:0},
+  tug:{label:'Timed Up and Go',unit:' s',lo:0,hi:10,mild:3.5,d:1},
 };
 const GM = { // measure → norm, view, label
   cadence:{n:'cadence',v:'side'}, speed:{n:'speed',v:'side'}, stepLen:{n:'stepLen',v:'side'},
@@ -1667,6 +2270,9 @@ const GM = { // measure → norm, view, label
   pelvicDropL:{n:'pelvicDrop',v:'back',label:'Pelvic drop, left side'}, pelvicDropR:{n:'pelvicDrop',v:'back',label:'Pelvic drop, right side'},
   dynValgusL:{n:'dynValgus',v:'back',label:'Left dynamic knee valgus'}, dynValgusR:{n:'dynValgus',v:'back',label:'Right dynamic knee valgus'},
   trunkSway:{n:'trunkSway',v:'back'}, stepWidth:{n:'stepWidth',v:'back'},
+  footAngleL:{n:'footAngle',v:'side',label:'Left foot angle at heel strike'}, footAngleR:{n:'footAngle',v:'side',label:'Right foot angle at heel strike'},
+  armSwingL:{n:'armSwing',v:'side',label:'Left arm swing range'}, armSwingR:{n:'armSwing',v:'side',label:'Right arm swing range'}, armAsym:{n:'armAsym',v:'side'},
+  tug:{n:'tug',v:'timed'},
 };
 const GAREAS = [
   {k:'rhythm',label:'Rhythm and symmetry',metrics:['cadence','speed','stepLen','stepTimeAsym','stepLenAsym','stance']},
@@ -1675,6 +2281,8 @@ const GAREAS = [
   {k:'pelvis',label:'Pelvic control',metrics:['pelvicDropL','pelvicDropR','stepWidth']},
   {k:'kneeCtl',label:'Knee control',metrics:['dynValgusL','dynValgusR']},
   {k:'trunk',label:'Trunk posture',metrics:['trunkLean','trunkSway']},
+  {k:'foot',label:'Foot contact and arm swing',metrics:['footAngleL','footAngleR','armSwingL','armSwingR','armAsym']},
+  {k:'mobility',label:'Timed Up and Go',metrics:['tug']},
 ];
 const GEX = {
   slow:['Metronome walking 5 to 10% above current cadence: 3 × 2 min','Long-stride walking along a line: 3 × 10 m','Calf raise, slow lower: 3 × 15'],
@@ -1689,6 +2297,9 @@ const GEX = {
   valgus:['Clamshell with band: 3 × 15','Step-down with knee over 2nd toe, mirror: 3 × 10','Banded mini squat: 3 × 12'],
   lean:['Wall posture drill: 5 × 30 s','Walking tall with a chin-tuck cue: 3 × 1 min','Prone press-up: 2 × 10'],
   sway:['Side plank: 3 × 20 to 30 s each side','Suitcase carry: 3 × 20 m each side','Single-leg stance with an upright trunk: 3 × 30 s'],
+  foot:['Heel-first walking along a line: 3 × 10 m','Ankle dorsiflexion with band: 3 × 15','Toe raises with the back against a wall: 3 × 15'],
+  arms:['Walking with a big, even arm swing: 3 × 1 min','Seated thoracic rotation: 2 × 10 each side','Reciprocal arm and leg marching: 3 × 30 s'],
+  tug:['Sit to stand from a standard chair: 3 × 10','Turning practice around a cone, both directions: 3 × 5','Walk, turn and return drill: 3 × 6 passes'],
 };
 // Typical adult sagittal curves through one stride (0% = heel strike), degrees
 const KNEE_NORM=[[0,5],[10,17],[15,18],[30,8],[40,5],[50,8],[60,35],[66,52],[72,60],[78,55],[88,25],[96,7],[100,5]];
@@ -1699,7 +2310,7 @@ S.gait = emptyGait();
 S.gaitNorms = structuredClone(GAIT_NORMS);
 
 // Synthetic walker, used for the example patient: treadmill walk with a mildly stiff right knee and left pelvic drop.
-function synthGait(kind,{dur=8,fps=25,cad=106,kneeR=.86,hipAmp=1.35,dropL=6.5,dropR=2.5,valgL=4,valgR=10}={}){
+function synthGait(kind,{dur=8,fps=25,cad=106,kneeR=.86,hipAmp=1.35,dropL=6.5,dropR=2.5,valgL=4,valgR=10,armL=20,armR=11}={}){
   const frames=[], t=[], W=480, H=640, thigh=150, shank=145, hipY=300, stride=120/cad;
   const bump = p => p<60 ? Math.sin(Math.PI*p/60) : 0;
   for (let i=0;i<Math.round(dur*fps);i++){
@@ -1715,6 +2326,8 @@ function synthGait(kind,{dur=8,fps=25,cad=106,kneeR=.86,hipAmp=1.35,dropL=6.5,dr
         P[s+'Knee']=knee; P[s+'Ank']=ank; P[s+'Heel']={x:ank.x-fw.x*14+dn.x*10,y:ank.y-fw.y*14+dn.y*10}; P[s+'Toe']={x:ank.x+fw.x*44+dn.x*12,y:ank.y+fw.y*44+dn.y*12};
       }
       const lean=4*Math.PI/180; P.lSh={x:hx+Math.sin(lean)*170,y:hy-170}; P.rSh={x:P.lSh.x+3,y:P.lSh.y}; P.nose={x:P.lSh.x+26,y:P.lSh.y-58};
+      for (const [s,p,amp] of [['l',pR,armL],['r',pL,armR]]){ const sh=P[s+'Sh'], aa=Math.sin(2*Math.PI*(p/100)-Math.PI/2)*amp*Math.PI/180, fa=aa+Math.max(0,aa)*0.6;
+        P[s+'Elb']={x:sh.x+Math.sin(aa)*80,y:sh.y+Math.cos(aa)*80}; P[s+'Wri']={x:sh.x+Math.sin(aa)*80+Math.sin(fa)*75,y:sh.y+Math.cos(aa)*80+Math.cos(fa)*75}; }
     } else {
       const cx=240, hw=38, th=(dropL*bump(pR)-dropR*bump(pL))*Math.PI/180;
       P.lHip={x:cx-hw,y:hipY+hw*Math.tan(th)}; P.rHip={x:cx+hw,y:hipY-hw*Math.tan(th)};
@@ -1725,8 +2338,9 @@ function synthGait(kind,{dur=8,fps=25,cad=106,kneeR=.86,hipAmp=1.35,dropL=6.5,dr
         P[s+'Knee']={x:(hip.x+ank.x)/2-side*d,y:(hip.y+ank.y)/2}; P[s+'Ank']=ank; P[s+'Heel']={x:ank.x,y:ank.y+10}; P[s+'Toe']={x:ank.x,y:ank.y+4};
       }
       const sway=1.5*Math.sin(2*Math.PI*tt/stride)*Math.PI/180; P.lSh={x:cx-62+Math.sin(sway)*170,y:hipY-170}; P.rSh={x:cx+62+Math.sin(sway)*170,y:hipY-170}; P.nose={x:cx+Math.sin(sway)*230,y:hipY-228};
+      for (const s of ['l','r']){ const sh=P[s+'Sh'], o=s==='l'?-1:1; P[s+'Elb']={x:sh.x+o*8,y:sh.y+80}; P[s+'Wri']={x:sh.x+o*12,y:sh.y+152}; }
     }
-    for (const k of GK) P[k]={x:P[k].x,y:P[k].y,v:1};
+    for (const k of GKA) P[k]={x:P[k].x,y:P[k].y,v:1};
     frames.push(P);
   }
   return {kind,fps,t,frames,w:W,h:H,synthetic:true};
@@ -1783,7 +2397,7 @@ function resampleGait(samples,w,h){
   const n=Math.floor(span*fps)+1, frames=[], t=[]; let j=0;
   for (let i=0;i<n;i++){ const tt=t0+i/fps; while(j<ok.length-2 && ok[j+1].t<tt) j++;
     const a=ok[j], b=ok[Math.min(j+1,ok.length-1)]; let P=null;
-    if (Math.abs(a.t-tt)<1e-3) P=a.P; else if (b.t>a.t && tt>=a.t && tt<=b.t && b.t-a.t<0.25){ const u=(tt-a.t)/(b.t-a.t); P={}; for(const k of GK) P[k]={x:a.P[k].x+(b.P[k].x-a.P[k].x)*u,y:a.P[k].y+(b.P[k].y-a.P[k].y)*u,v:Math.min(a.P[k].v,b.P[k].v)}; }
+    if (Math.abs(a.t-tt)<1e-3) P=a.P; else if (b.t>a.t && tt>=a.t && tt<=b.t && b.t-a.t<0.25){ const u=(tt-a.t)/(b.t-a.t); P={}; for(const k of GKA) if(a.P[k]&&b.P[k]) P[k]={x:a.P[k].x+(b.P[k].x-a.P[k].x)*u,y:a.P[k].y+(b.P[k].y-a.P[k].y)*u,v:Math.min(a.P[k].v,b.P[k].v)}; }
     else if (Math.abs(a.t-tt)<0.05) P=a.P;
     frames.push(P); t.push(+(i/fps).toFixed(3)); }
   return {fps,t,frames,w,h,dur:span};
@@ -1796,10 +2410,12 @@ function detectFrame(lm,c,cx,v,tsMs,state){
   cx.drawImage(v,0,0,c.width,c.height);
   let ts=Math.round(state.base+tsMs); if(ts<=vClock) ts=vClock+1; vClock=ts;
   const L=lm.detectForVideo(c,ts).landmarks?.[0]; if(!L) return null;
-  const P={}; for(const k of GK){ const q=L[MP[k]]; P[k]={x:q.x*c.width,y:q.y*c.height,v:q.visibility??1}; } return P;
+  const P={}; for(const k of GKA){ const q=L[MP[k]]; P[k]={x:q.x*c.width,y:q.y*c.height,v:q.visibility??1}; }
+  if (markerColour()){ state.bands=state.bands||{n:0}; state.bands.n++; bandSnap(cx,P,c.width,c.height,state.bands); }
+  return P;
 }
 async function trackBySeeking(v,lm,c,cx,dur,prog){
-  const span=Math.min(dur,GAIT_MAX_S), fps=Math.min(GAIT_FPS, Math.floor(300/span)), n=Math.floor(span*fps); const out=[], st=clipClock(); let slow=0;
+  const span=Math.min(dur,GAIT_MAX_S), fps=Math.min(GAIT_FPS, Math.floor(300/span)), n=Math.floor(span*fps); const out=[], st=clipClock(); out.bandSt=st; let slow=0;
   for (let i=0;i<n;i++){ const tt=i/fps; const t0=performance.now(); v.currentTime=tt;
     try{ await once(v,'seeked',2500); }catch{ if(++slow>=3) throw new Error('seekstall'); }
     if (i<6 && performance.now()-t0>1500) slow++; if (slow>=3) throw new Error('seekstall');
@@ -1808,7 +2424,7 @@ async function trackBySeeking(v,lm,c,cx,dur,prog){
   return out;
 }
 async function trackByPlaying(v,lm,c,cx,dur,prog){
-  const span=Math.min(isFinite(dur)&&dur>0?dur:GAIT_MAX_S,GAIT_MAX_S); const out=[], st=clipClock();
+  const span=Math.min(isFinite(dur)&&dur>0?dur:GAIT_MAX_S,GAIT_MAX_S); const out=[], st=clipClock(); out.bandSt=st;
   v.currentTime=0; await once(v,'seeked',3000).catch(()=>{});
   v.playbackRate = 0.35; let done=false;
   const end=new Promise(res=>{ const fin=()=>{ done=true; res(); }; v.addEventListener('ended',fin,{once:true}); setTimeout(fin,(span/0.35+8)*1000); });
@@ -1839,7 +2455,7 @@ async function loadGaitVideo(kind, file, liveFallback){
     try{ samples=await trackBySeeking(v,lm,c,cx,dur,prog); }
     catch(e){ if(e.message!=='seekstall') throw e; prog(0,'Reading the video another way…');
       samples=await trackByPlaying(v,lm,c,cx,dur,prog); }
-    const G=resampleGait(samples,c.width,c.height);
+    const G=resampleGait(samples,c.width,c.height); if (G) G.bands=bandsFrom(samples.bandSt?.bands, samples.length);
     if (!G || G.frames.filter(Boolean).length < G.frames.length*0.4) throw new Error('none');
     if (G.dur<1.5) throw new Error('short');
     S.gait[kind]={kind,...G,synthetic:false};
@@ -1861,7 +2477,7 @@ const pct = (a,q) => { const b=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y
 function fillGaps(fr,maxGap=5){
   const out=fr.map(f=>f&&{...f}); let i=0;
   while(i<out.length){ if(out[i]){ i++; continue; } let j=i; while(j<out.length&&!out[j]) j++;
-    if (i>0 && j<out.length && j-i<=maxGap){ const a=out[i-1], b=out[j]; for(let k=i;k<j;k++){ const u=(k-i+1)/(j-i+1); const P={}; for(const key of GK) P[key]={x:a[key].x+(b[key].x-a[key].x)*u,y:a[key].y+(b[key].y-a[key].y)*u,v:Math.min(a[key].v,b[key].v)}; out[k]=P; } }
+    if (i>0 && j<out.length && j-i<=maxGap){ const a=out[i-1], b=out[j]; for(let k=i;k<j;k++){ const u=(k-i+1)/(j-i+1); const P={}; for(const key of GKA) if(a[key]&&b[key]) P[key]={x:a[key].x+(b[key].x-a[key].x)*u,y:a[key].y+(b[key].y-a[key].y)*u,v:Math.min(a[key].v,b[key].v)}; out[k]=P; } }
     i=j; }
   return out;
 }
@@ -1897,17 +2513,21 @@ function analyseSide(G){
   const knee={l:smooth(F.map(f=>f?180-ang3(f.lHip,f.lKnee,f.lAnk):null),1),r:smooth(F.map(f=>f?180-ang3(f.rHip,f.rKnee,f.rAnk):null),1)};
   const hip={l:smooth(F.map(f=>f?deg(Math.atan2((f.lKnee.x-f.lHip.x)*dir,f.lKnee.y-f.lHip.y)):null),1),r:smooth(F.map(f=>f?deg(Math.atan2((f.rKnee.x-f.rHip.x)*dir,f.rKnee.y-f.rHip.y)):null),1)};
   const trunk=smooth(F.map(f=>{ if(!f) return null; const a=mid(f.lSh,f.rSh), b=mh(f); return deg(Math.atan2((a.x-b.x)*dir,b.y-a.y)); }));
-  const strides={l:[],r:[]}, curves={};
+  const strides={l:[],r:[]}, curves={}, hipCurves={};
   for (const s of ['l','r']){
     const hs=HS[s];
     for (let i=0;i<hs.length-1;i++){ const a=hs[i], b=hs[i+1], dt=(b-a)/fps; if(dt<0.7||dt>2.2) continue;
       const kn=knee[s].slice(a,b+1), hp=hip[s].slice(a,b+1); if(kn.some(v=>v==null)) continue;
       const hr=heel[s].slice(a,b+1).filter(v=>v!=null); if(Math.max(...kn)-Math.min(...kn)<25 || Math.max(...hr)-Math.min(...hr)<0.4) continue; // not a real walking stride
       const to=TO[s].find(j=>j>a&&j<b);
-      strides[s].push({a,b,kMax:Math.max(...kn),kIC:knee[s][a],hMin:Math.min(...hp),hMax:Math.max(...hp),stance:to!=null?(to-a)/(b-a)*100:null,
-        curve:Array.from({length:51},(_,q)=>{ const x=q/50*(kn.length-1), i0=Math.floor(x), u=x-i0; return kn[i0]+((kn[Math.min(kn.length-1,i0+1)]-kn[i0])*u); })});
+      const rs = arr => arr.some(v=>v==null) ? null : Array.from({length:51},(_,q)=>{ const x=q/50*(arr.length-1), i0=Math.floor(x), u=x-i0; return arr[i0]+((arr[Math.min(arr.length-1,i0+1)]-arr[i0])*u); });
+      const fa = (()=>{ const f=F[a]; if(!f) return null; return deg(Math.atan2(-(f[s+'Toe'].y-f[s+'Heel'].y), (f[s+'Toe'].x-f[s+'Heel'].x)*dir)); })();
+      const armA = F.slice(a,b+1).map(f=>f&&f[s+'Wri']&&f[s+'Sh']&&(f[s+'Wri'].v??1)>=0.5?deg(Math.atan2((f[s+'Wri'].x-f[s+'Sh'].x)*dir, f[s+'Wri'].y-f[s+'Sh'].y)):null).filter(v=>v!=null);
+      strides[s].push({a,b,kMax:Math.max(...kn),kIC:knee[s][a],hMin:Math.min(...hp),hMax:Math.max(...hp),stance:to!=null?(to-a)/(b-a)*100:null, fa,
+        arm: armA.length>=(b-a+1)*0.7 ? Math.max(...armA)-Math.min(...armA) : null, curve:rs(kn), hcurve:rs(hp)});
     }
     curves[s] = strides[s].length? Array.from({length:51},(_,q)=>mean(strides[s].map(st=>st.curve[q]))) : null;
+    hipCurves[s] = strides[s].some(st=>st.hcurve)? Array.from({length:51},(_,q)=>mean(strides[s].filter(st=>st.hcurve).map(st=>st.hcurve[q]))) : null;
   }
   const M={};
   const all=[...HS.l.map(i=>({i,s:'l'})),...HS.r.map(i=>({i,s:'r'}))].sort((a,b)=>a.i-b.i);
@@ -1926,14 +2546,17 @@ function analyseSide(G){
   const per=(s,f)=>median(strides[s].map(f));
   const stL=per('l',x=>x.stance), stR=per('r',x=>x.stance); if(stL!=null||stR!=null) M.stance={v:mean([stL,stR]),l:stL,r:stR};
   for (const s of ['l','r']){ const S_=s.toUpperCase(); if(!strides[s].length) continue;
-    M['kneeSwing'+S_]={v:per(s,x=>x.kMax)}; M['hipExt'+S_]={v:-per(s,x=>x.hMin)}; }
+    M['kneeSwing'+S_]={v:per(s,x=>x.kMax)}; M['hipExt'+S_]={v:-per(s,x=>x.hMin)};
+    const fa=per(s,x=>x.fa); if (fa!=null) M['footAngle'+S_]={v:fa, strike: fa>=8?'heel':fa>=-5?'flat':'forefoot'};
+    const ar=per(s,x=>x.arm); if (ar!=null) M['armSwing'+S_]={v:ar}; }
+  if (M.armSwingL&&M.armSwingR){ const a=M.armSwingL.v, b=M.armSwingR.v; M.armAsym={v:Math.abs(a-b)/(((a+b)/2)||1)*100, l:a, r:b}; }
   const ic=mean([per('l',x=>x.kIC),per('r',x=>x.kIC)]); if(ic!=null) M.kneeIC={v:ic};
   const hf=mean([per('l',x=>x.hMax),per('r',x=>x.hMax)]); if(hf!=null) M.hipFlex={v:hf};
   const tk=median(trunk); if(tk!=null) M.trunkLean={v:tk};
-  return {M,curves,HS,TO,knee,dir,legLen,nStrides:strides.l.length+strides.r.length,t:G.t};
+  return {M,curves,hipCurves,HS,TO,knee,dir,legLen,nStrides:strides.l.length+strides.r.length,t:G.t};
 }
 function analyseBack(G){
-  const F=fillGaps(G.frames).map(f=>{ if(!f) return f; if(f.lHip.x<=f.rHip.x) return f; const o={}; for(const k of GK){ const sw=k[0]==='l'?'r'+k.slice(1):k[0]==='r'?'l'+k.slice(1):k; o[k]=f[sw]; } return o; });
+  const F=fillGaps(G.frames).map(f=>{ if(!f) return f; if(f.lHip.x<=f.rHip.x) return f; const o={}; for(const k of Object.keys(f)){ const sw=k[0]==='l'?'r'+k.slice(1):k[0]==='r'?'l'+k.slice(1):k; o[k]=f[sw]; } return o; });
   const live=F.filter(Boolean); if(live.length<G.fps*2) return {warn:'Not enough of the walk was tracked.'};
   const legB=median(live.flatMap(f=>[dist(f.lHip,f.lAnk),dist(f.rHip,f.rAnk)]))||1;
   const ay=s=>F.map(f=>f?(f[s+'Ank'].y-(f.lHip.y+f.rHip.y)/2)/legB:null);
@@ -1958,13 +2581,20 @@ function gSev(nk,v){ const n=S.gaitNorms[nk]; if(v==null||!isFinite(v)) return '
 function gScore(nk,v){ const n=S.gaitNorms[nk]; const d=v<n.lo?n.lo-v:v>n.hi?v-n.hi:0; if(d===0) return 96; if(d<=n.mild) return 85-30*d/n.mild; return Math.max(20,55-35*Math.min(1,(d-n.mild)/n.mild)); }
 function gaitAnalyse(){
   const side=S.gait.side?analyseSide(S.gait.side):null, back=S.gait.back?analyseBack(S.gait.back):null;
-  const M={...(side?.M||{}),...(back?.M||{})};
-  for (const k of Object.keys(M)){ if(M[k].v==null||!isFinite(M[k].v)){ delete M[k]; continue; } const nk=GM[k].n; M[k].sev=gSev(nk,M[k].v); M[k].score=gScore(nk,M[k].v); }
+  const M={...(side?.M||{}),...(back?.M||{})}, missing={};
+  for (const k of Object.keys(M)){ if(M[k].v==null||!isFinite(M[k].v)){ delete M[k]; continue; } const g=gaitMeasureQ(k); M[k].q=g.q; M[k].weak=g.weak; }
+  const T=S.timed||{};
+  if (T.walk?.trials?.length){ const secs=mean(T.walk.trials), d=T.walk.dist||10; M.speed={v:d/secs, secs, dist:d, n:T.walk.trials.length, timed:true, q:'sure', weak:[]}; }
+  if (T.tug?.trials?.length) M.tug={v:mean(T.tug.trials), n:T.tug.trials.length, q:'sure', weak:[]};
+  for (const k of Object.keys(M)){ const m=M[k], nk=GM[k].n;
+    if (m.q==='low'){ missing[k]=m.weak.map(pName); delete M[k]; continue; }
+    m.rawSev=gSev(nk,m.v); if (m.q==='est'){ m.est=true; m.sev='est'; m.score=null; } else { m.sev=m.rawSev; m.score=gScore(nk,m.v); } }
   const rank={na:-1,ok:0,train:1,treat:2};
-  const areas=GAREAS.map(a=>{ const ms=a.metrics.filter(k=>M[k]); let sev='na',worst=null; for(const k of ms){ if(rank[M[k].sev]>rank[sev]) sev=M[k].sev; if(!worst||M[k].score<M[worst].score) worst=k; }
-    const score=ms.length?ms.reduce((s,k)=>s+M[k].score,0)/ms.length:null; return {...a,ms,auto:sev,status:S.gait.overrides[a.k]||sev,score,worst}; });
+  const areas=GAREAS.map(a=>{ const ms=a.metrics.filter(k=>M[k]), sc=ms.filter(k=>!M[k].est); let sev='na',worst=null; for(const k of sc){ if(rank[M[k].sev]>rank[sev]) sev=M[k].sev; if(!worst||M[k].score<M[worst].score) worst=k; }
+    const score=sc.length?sc.reduce((s,k)=>s+M[k].score,0)/sc.length:null; return {...a,ms,est:ms.filter(k=>M[k].est),auto:sev,status:S.gait.overrides[a.k]||sev,score,worst}; });
   const sc=areas.filter(a=>a.score!=null); const overall=sc.length?sc.reduce((s,a)=>s+a.score,0)/sc.length:null;
-  return {M,side,back,areas,overall,findings:gaitFindings(M)};
+  const Mr=Object.fromEntries(Object.entries(M).filter(([,m])=>!m.est));
+  return {M,side,back,areas,overall,missing,nEst:Object.values(M).filter(m=>m.est).length,findings:gaitFindings(Mr)};
 }
 function gaitFindings(M){
   const out=[], N=S.gaitNorms;
@@ -1979,13 +2609,21 @@ function gaitFindings(M){
   const dv=['dynValgusL','dynValgusR'].filter(k=>M[k]&&M[k].sev!=='ok'); if(dv.length) out.push([dv.some(k=>M[k].sev==='treat')?'treat':'train',`Knee falls inward when loading (${dv.map(k=>k.endsWith('L')?'left':'right').join(' and ')})`]);
   if (M.trunkLean && M.trunkLean.sev!=='ok') out.push([M.trunkLean.sev, M.trunkLean.v>N.trunkLean.hi?'Forward trunk lean while walking':'Backward trunk lean while walking']);
   if (M.trunkSway && M.trunkSway.sev!=='ok') out.push([M.trunkSway.sev,'Trunk sways side to side']);
+  const fs=['footAngleL','footAngleR'].filter(k=>M[k]&&M[k].v<N.footAngle.lo); if(fs.length) out.push([fs.some(k=>M[k].sev==='treat')?'treat':'train', `${fs.some(k=>M[k].strike==='forefoot')?'Forefoot':'Flat-foot'} landing instead of heel strike (${fs.map(k=>k.endsWith('L')?'left':'right').join(' and ')})`]);
+  const as=['armSwingL','armSwingR'].filter(k=>M[k]&&M[k].v<N.armSwing.lo); if(as.length) out.push([as.some(k=>M[k].sev==='treat')?'treat':'train', `Reduced arm swing (${as.map(k=>k.endsWith('L')?'left':'right').join(' and ')})`]);
+  else if (M.armAsym && M.armAsym.sev!=='ok') out.push([M.armAsym.sev,`Uneven arm swing: the ${M.armAsym.l<M.armAsym.r?'left':'right'} arm swings less`]);
+  if (M.tug && M.tug.sev!=='ok') out.push([M.tug.v>13.5?'treat':'train', M.tug.v>13.5?'Timed Up and Go over 13.5 s: higher risk of falls':'Slower than typical on Timed Up and Go']);
   return out;
 }
 function gText(k,m){
+  const t=gTextRaw(k,m); if (!m.est) return t;
+  return `≈ ${t} Estimated: ${m.weak?.length?[...new Set(m.weak)].map(pName).join(', '):'some points'} hidden or unclear, so this is not scored.`;
+}
+function gTextRaw(k,m){
   const v=fmt(m.v,S.gaitNorms[GM[k].n].d??1); const N=S.gaitNorms;
   switch(k){
     case 'cadence': return `${v} steps per minute${m.v<N.cadence.lo?', slower than typical':m.v>N.cadence.hi?', quicker and shorter than typical':''}.`;
-    case 'speed': return `Walking speed about ${v} m/s, with steps of about ${fmt(m.stepCm,0)} cm.`;
+    case 'speed': return m.timed ? `Walking speed ${v} m/s, timed over ${m.dist} m (${fmt(m.secs,2)} s${m.n>1?`, mean of ${m.n}`:''}).` : `Walking speed about ${v} m/s, with steps of about ${fmt(m.stepCm,0)} cm.`;
     case 'stepLen': return `Steps are ${v} leg lengths long${m.l&&m.r?` (left ${fmt(m.l,2)}, right ${fmt(m.r,2)})`:''}.`;
     case 'stepTimeAsym': return `Step time differs by ${v}% between sides (left ${fmt(m.l,2)} s, right ${fmt(m.r,2)} s).`;
     case 'stepLenAsym': return `Step length differs by ${v}% between sides; the ${m.l<m.r?'left':'right'} step is shorter.`;
@@ -1998,6 +2636,10 @@ function gText(k,m){
     case 'pelvicDropL': case 'pelvicDropR': return `Pelvis drops up to ${v}° on the ${k.endsWith('L')?'left':'right'} side, which points to weaker ${k.endsWith('L')?'right':'left'} hip abductors.`;
     case 'dynValgusL': case 'dynValgusR': return `${k.endsWith('L')?'Left':'Right'} knee moves up to ${v}° inward during loading.`;
     case 'trunkSway': return `Trunk leans up to ${v}° to the side.`;
+    case 'footAngleL': case 'footAngleR': return `${k.endsWith('L')?'Left':'Right'} foot lands ${m.strike==='heel'?'heel first':m.strike==='flat'?'flat':'on the forefoot'}, toes ${fmt(Math.abs(m.v),0)}° ${m.v>=0?'up':'down'} at contact.`;
+    case 'armSwingL': case 'armSwingR': return `${k.endsWith('L')?'Left':'Right'} arm swings through ${v}°${m.v<N.armSwing.lo?', less than typical':''}.`;
+    case 'armAsym': return `Arm swing differs by ${v}% between sides; the ${m.l<m.r?'left':'right'} arm swings less.`;
+    case 'tug': return `Timed Up and Go ${v} s${m.n>1?` (mean of ${m.n})`:''}${m.v>13.5?', above the 13.5 s falls-risk cut-off':m.v>10?', slower than typical':''}.`;
     case 'stepWidth': return `Feet land ${v} hip widths apart${m.v<N.stepWidth.lo?', a narrow or crossing pattern':m.v>N.stepWidth.hi?', a wide base':''}.`;
   }
   return '';
@@ -2007,23 +2649,26 @@ function gaitExercises(area,M){
   const w=area.worst, m=w&&M[w]; if(!m) return [];
   const N=S.gaitNorms;
   const pick = {rhythm: /Asym/.test(w)?'asym':'slow', knee: w==='kneeIC'?'kneeIC':'kneeSwing', hip: w==='hipFlex'?'hipFlex':'hipExt',
-    pelvis: w==='stepWidth'?(m.v>N.stepWidth.hi?'wide':'narrow'):'pelvis', kneeCtl:'valgus', trunk: w==='trunkSway'?'sway':'lean'}[area.k];
+    pelvis: w==='stepWidth'?(m.v>N.stepWidth.hi?'wide':'narrow'):'pelvis', kneeCtl:'valgus', trunk: w==='trunkSway'?'sway':'lean', foot: /^arm/.test(w)?'arms':'foot', mobility:'tug'}[area.k];
   return GEX[pick]||[];
 }
 
 /* gait graphics */
-function kneeCycleSVG(G,pal){
-  const W=420,H=230,x0=40,x1=W-12,y0=16,y1=H-34, X=p=>x0+(x1-x0)*p/100, Y=v=>y1-(y1-y0)*Math.max(-5,Math.min(80,v))/80;
+function kneeCycleSVG(G,pal,kind='knee'){
+  const hipK=kind==='hip', lo=hipK?-20:0, hiV=hipK?40:80, NORM=hipK?HIP_NORM:KNEE_NORM;
+  const W=420,H=230,x0=40,x1=W-12,y0=16,y1=H-34, X=p=>x0+(x1-x0)*p/100, Y=v=>y1-(y1-y0)*(Math.max(lo-5,Math.min(hiV,v))-lo)/(hiV-lo);
   let g='';
-  for (const v of [0,20,40,60,80]) g+=`<line x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}" style="stroke:${pal.line};stroke-width:1"/><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end" style="fill:${pal.muted};font:10px ${pal.font}">${v}°</text>`;
-  const band=[]; for(let p=0;p<=100;p+=2) band.push([X(p),Y(curveAt(KNEE_NORM,p)+7)]); for(let p=100;p>=0;p-=2) band.push([X(p),Y(Math.max(0,curveAt(KNEE_NORM,p)-7))]);
+  for (const v of hipK?[-20,0,20,40]:[0,20,40,60,80]) g+=`<line x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}" style="stroke:${pal.line};stroke-width:1"/><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end" style="fill:${pal.muted};font:10px ${pal.font}">${v}°</text>`;
+  const band=[]; for(let p=0;p<=100;p+=2) band.push([X(p),Y(curveAt(NORM,p)+7)]); for(let p=100;p>=0;p-=2) band.push([X(p),Y(hipK?curveAt(NORM,p)-7:Math.max(0,curveAt(NORM,p)-7))]);
   g+=`<polygon points="${band.map(q=>q.join(',')).join(' ')}" style="fill:${pal.ok};fill-opacity:.14"/>`;
   g+=`<line x1="${X(60)}" y1="${y0}" x2="${X(60)}" y2="${y1}" style="stroke:${pal.muted};stroke-width:1;stroke-dasharray:3 3"/>`;
   g+=`<text x="${X(30)}" y="${H-18}" text-anchor="middle" style="fill:${pal.muted};font:600 10px ${pal.font};letter-spacing:1px">STANCE</text><text x="${X(80)}" y="${H-18}" text-anchor="middle" style="fill:${pal.muted};font:600 10px ${pal.font};letter-spacing:1px">SWING</text>`;
   g+=`<text x="${x0}" y="${H-4}" style="fill:${pal.muted};font:10px ${pal.font}">heel strike</text><text x="${x1}" y="${H-4}" text-anchor="end" style="fill:${pal.muted};font:10px ${pal.font}">next heel strike</text>`;
-  const cv=G?.side?.curves; const cols={l:pal.plumb,r:pal.train};
+  const cv=hipK?G?.side?.hipCurves:G?.side?.curves; const cols={l:pal.plumb,r:pal.train};
+  const est = (hipK?['hipExtL','hipExtR']:['kneeSwingL','kneeSwingR']).some(k=>G?.M?.[k]?.est);
   if (!cv||(!cv.l&&!cv.r)) g+=`<text x="${(x0+x1)/2}" y="${(y0+y1)/2}" text-anchor="middle" style="fill:${pal.muted};font:12px ${pal.font}">Add a side-view walking video</text>`;
-  else for (const s of ['l','r']){ if(!cv[s]) continue; g+=`<polyline points="${cv[s].map((v,i)=>`${X(i*2)},${Y(v)}`).join(' ')}" style="fill:none;stroke:${cols[s]};stroke-width:2.5;stroke-linejoin:round"/>`; }
+  else { for (const s of ['l','r']){ if(!cv[s]) continue; g+=`<polyline points="${cv[s].map((v,i)=>`${X(i*2)},${Y(v)}`).join(' ')}" style="fill:none;stroke:${cols[s]};stroke-width:2.5;stroke-linejoin:round${est?';stroke-dasharray:6 4;opacity:.75':''}"/>`; }
+    if (est) g+=`<text x="${x0+8}" y="${y1-8}" style="fill:${pal.train};font:700 10px ${pal.font}">≈ ESTIMATED · ${hipK?'HIPS':'KNEES'} COVERED · NOT SCORED</text>`; }
   if (cv) g+=`<rect x="${x1-118}" y="${y0}" width="10" height="3" style="fill:${cols.l}"/><text x="${x1-104}" y="${y0+5}" style="fill:${pal.ink};font:600 10px ${pal.font}">Left</text><rect x="${x1-66}" y="${y0}" width="10" height="3" style="fill:${cols.r}"/><text x="${x1-52}" y="${y0+5}" style="fill:${pal.ink};font:600 10px ${pal.font}">Right</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
@@ -2041,6 +2686,7 @@ function pelvisSVG(G,pal){
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
 function gaitSymRows(M){
+  M=Object.fromEntries(Object.entries(M).filter(([,m])=>!m.est));
   const rows=[]; const add=(label,l,r,unit,d=1,nk)=>{ if(l==null||r==null) return; rows.push({label,l,r,unit,d,asym:(l+r)>0?Math.abs(l-r)/((l+r)/2)*100:0,flag:nk&&(gSev(nk,l)!=='ok'||gSev(nk,r)!=='ok')}); };
   if (M.stepTimeAsym) add('Step time',M.stepTimeAsym.l,M.stepTimeAsym.r,' s',2);
   if (M.stepLen?.l!=null) add('Step length (× leg)',M.stepLen.l,M.stepLen.r,'',2);
@@ -2049,7 +2695,8 @@ function gaitSymRows(M){
   if (M.hipExtL&&M.hipExtR) add('Hip extension',M.hipExtL.v,M.hipExtR.v,'°',0,'hipExt');
   if (M.pelvicDropL&&M.pelvicDropR) add('Pelvic drop',M.pelvicDropL.v,M.pelvicDropR.v,'°',1,'pelvicDrop');
   if (M.dynValgusL&&M.dynValgusR) add('Dynamic knee valgus',M.dynValgusL.v,M.dynValgusR.v,'°',0,'dynValgus');
-  return rows;
+  if (M.armSwingL&&M.armSwingR) add('Arm swing',M.armSwingL.v,M.armSwingR.v,'°',0,'armSwing');
+  return rows.filter(r=>![r.l,r.r].some(v=>v==null||!isFinite(v)));
 }
 function gaitSymSVG(rows,pal){
   if (!rows.length) return `<svg viewBox="0 0 320 40" xmlns="http://www.w3.org/2000/svg"><text x="0" y="24" style="fill:${pal.muted};font:12px ${pal.font}">Add walking videos to compare sides.</text></svg>`;
@@ -2065,8 +2712,10 @@ function gaitSymSVG(rows,pal){
 function gaitTiles(M){
   const t=[];
   if (M.cadence) t.push(['Cadence',fmt(M.cadence.v,0),'steps/min',M.cadence.sev]);
-  if (M.speed) t.push(['Speed',fmt(M.speed.v,2),'m/s',M.speed.sev]);
-  if (M.stepLen) t.push(['Step length',M.speed?fmt(M.speed.stepCm,0):fmt(M.stepLen.v,2),M.speed?'cm':'× leg length',M.stepLen.sev]);
+  if (M.speed) t.push([M.speed.timed?'Speed (timed)':'Speed',fmt(M.speed.v,2),'m/s',M.speed.sev]);
+  const h=heightCm(); if (M.stepLen) t.push(['Step length',h?fmt(M.stepLen.v*0.48*h,0):fmt(M.stepLen.v,2),h?'cm':'× leg length',M.stepLen.sev]);
+  const sr=gaitSymRows(M); if (sr.length){ const si=Math.max(0,100-mean(sr.map(r=>r.asym))); t.push(['Symmetry',fmt(si,0),'/ 100',si>=90?'ok':si>=80?'train':'treat']); }
+  if (M.tug) t.push(['Up and Go',fmt(M.tug.v,1),'s',M.tug.sev]);
   if (M.stance) t.push(['Stance',fmt(M.stance.v,0),'% of stride',M.stance.sev]);
   if (!M.cadence && M.pelvicDropL) t.push(['Pelvic drop',fmt(Math.max(M.pelvicDropL.v,M.pelvicDropR.v),1),'° peak',[M.pelvicDropL.sev,M.pelvicDropR.sev].includes('treat')?'treat':[M.pelvicDropL.sev,M.pelvicDropR.sev].includes('train')?'train':'ok']);
   return t;
@@ -2117,7 +2766,8 @@ function drawGaitFrame(cv,G,P,overVideo){
   if (overVideo){ const sw=dist(P.lSh,P.rSh), hr=Math.max(sw*.55, dist(mid(P.lSh,P.rSh),P.nose)*.6, G.h*.035); x.fillStyle='rgba(200,210,215,.96)'; x.beginPath(); x.arc(P.nose.x,P.nose.y,hr,0,7); x.fill(); }
   const bones=[['lSh','rSh'],['lHip','rHip'],['lSh','lHip'],['rSh','rHip'],['lHip','lKnee'],['lKnee','lAnk'],['lAnk','lHeel'],['lHeel','lToe'],['lAnk','lToe'],['rHip','rKnee'],['rKnee','rAnk'],['rAnk','rHeel'],['rHeel','rToe'],['rAnk','rToe']];
   x.lineCap='round';
-  for (const [a,b] of bones){ const side=a[0]==='l'&&b[0]==='l'?'l':a[0]==='r'&&b[0]==='r'?'r':'c';
+  if (P.lWri) bones.push(['lSh','lElb'],['lElb','lWri'],['rSh','rElb'],['rElb','rWri']);
+  for (const [a,b] of bones){ if(!P[a]||!P[b]) continue; const side=a[0]==='l'&&b[0]==='l'?'l':a[0]==='r'&&b[0]==='r'?'r':'c';
     x.strokeStyle='rgba(20,35,43,.8)'; x.lineWidth=r*1.1; x.beginPath(); x.moveTo(P[a].x,P[a].y); x.lineTo(P[b].x,P[b].y); x.stroke();
     x.strokeStyle= side==='l'?col('--accent'):side==='r'?col('--train'):'#fff'; x.lineWidth=r*.55; x.stroke(); }
   if (!overVideo){ x.strokeStyle=col('--bone'); x.lineWidth=r*.6; x.beginPath(); x.arc(P.nose.x,P.nose.y,r*4,0,7); x.stroke(); }
@@ -2131,17 +2781,20 @@ function renderGait(){
   $('#gTiles').innerHTML = gaitTiles(GA.M).map(([l,v,u,s])=>`<div class="tile" style="border-left:4px solid var(--${s==='na'?'line':s})"><small>${l}</small><b>${v}</b><span class="note">${u}</span></div>`).join('');
   $('#gFindings').innerHTML = GA.findings.length? `<div class="row" style="gap:6px">${GA.findings.map(([s,t])=>`<span class="chip s-${s}">${esc(t)}</span>`).join('')}</div>`:'';
   $('#gKnee').innerHTML = kneeCycleSVG(GA,SCREEN);
+  $('#gHip').innerHTML = kneeCycleSVG(GA,SCREEN,'hip');
+  renderTimed(); renderClothing();
   $('#gPelvis').innerHTML = pelvisSVG(GA,SCREEN);
   $('#gSym').innerHTML = gaitSymSVG(gaitSymRows(GA.M),SCREEN);
   $('#gAreas').innerHTML = GA.areas.map(a=>{ const st=a.status, ex=gaitExercises(a,GA.M);
     const lines=a.ms.filter(k=>GA.M[k].sev!=='ok').map(k=>`<li>${esc(gText(k,GA.M[k]))}</li>`).join('');
     return `<div class="region st-${st}"><div class="row" style="justify-content:space-between"><b>${a.label}</b>
       <span class="row" style="gap:6px"><span class="num note">${a.score==null?'':Math.round(a.score)}</span><button class="chip s-${st}" data-gcycle="${a.k}">${label(st)}${S.gait.overrides[a.k]?' · edited':''}</button></span></div>
-      ${a.ms.length?(lines?`<ul>${lines}</ul>`:'<p class="note">Within typical range.</p>'):`<p class="note">Needs a ${a.metrics.every(k=>GM[k].v==='back')?'back':'side'}-view video.</p>`}
+      ${a.ms.length?(lines?`<ul>${lines}</ul>`:'<p class="note">Within typical range.</p>'):a.metrics.some(k=>GA.missing?.[k])?`<p class="note">Left out: ${esc([...new Set(a.metrics.flatMap(k=>GA.missing[k]||[]))].join(', '))} not clearly tracked.</p>`:`<p class="note">${a.k==='mobility'?'Needs a Timed Up and Go trial.':`Needs a ${a.metrics.every(k=>GM[k].v==='back')?'back':'side'}-view video.`}</p>`}
+      ${a.est?.length&&a.score==null?'<p class="note">Estimated only: hidden by clothing. Ankle bands help.</p>':''}
       ${(st==='train'||st==='treat')?`<div style="display:grid;gap:6px">${[0,1,2].map(i=>`<input id="gex-${a.k}-${i}" data-gex="${a.k}" data-i="${i}" value="${esc(ex[i]||'')}" placeholder="Exercise ${i+1}">`).join('')}</div>`:''}</div>`; }).join('');
   $('#gAreas').querySelectorAll('[data-gcycle]').forEach(b=>b.onclick=()=>{ const k=b.dataset.gcycle, a=GA.areas.find(x=>x.k===k); const o=['ok','train','treat']; const nx=o[(o.indexOf(a.status)+1)%3]; if(nx===a.auto) delete S.gait.overrides[k]; else S.gait.overrides[k]=nx; S.gait.summary=null; refreshAll(); });
   $('#gAreas').querySelectorAll('[data-gex]').forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.gex, a=GA.areas.find(x=>x.k===k); const cur=[...gaitExercises(a,GA.M)]; cur[+inp.dataset.i]=inp.value; S.gait.exercises[k]=cur; renderReport(); });
-  const rows=Object.keys(GM).filter(k=>GA.M[k]).map(k=>{ const m=GA.M[k], n=S.gaitNorms[GM[k].n]; return `<tr><td>${esc(GM[k].label||n.label)}</td><td class="num">${fmt(m.v,n.d??1)}${n.unit}</td><td class="num">${n.lo}–${n.hi}${n.unit}</td><td><span class="chip s-${m.sev}">${label(m.sev)}</span></td><td>${esc(gText(k,m))}</td></tr>`; }).join('');
+  const rows=Object.keys(GM).filter(k=>GA.M[k]).map(k=>{ const m=GA.M[k], n=S.gaitNorms[GM[k].n]; return `<tr${m.est?' class="estrow"':''}><td>${esc(GM[k].label||n.label)}</td><td class="num">${m.est?'≈ ':''}${fmt(m.v,n.d??1)}${n.unit}</td><td class="num">${n.lo}–${n.hi}${n.unit}</td><td><span class="chip s-${m.sev}">${label(m.sev)}</span></td><td>${esc(gText(k,m))}</td></tr>`; }).join('');
   $('#gTable').innerHTML=`<thead><tr><th>Measure</th><th>Value</th><th>Typical</th><th>Status</th><th>What it means</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No gait measurements yet.</td></tr>'}</tbody>`;
 }
 function renderGaitNorms(){
@@ -2247,11 +2900,11 @@ function renderReport(){
 
   const page3 = showClin ? `<section class="rpage">${slim('Clinical values')}
     <div class="body"><div class="sec"><h3>Measurements</h3><table><thead><tr><th>Measure</th><th>Value</th><th>Normal</th><th>Mild</th><th>Status</th></tr></thead><tbody>${
-      Object.keys(METRICS).filter(k=>A.M[k]).map(k=>{const m=A.M[k],n=S.norms[METRICS[k].norm]; return `<tr><td>${esc(METRICS[k].label||n.label)}</td><td><b>${fmt(m.v)}${n.unit}</b></td><td>${n.lo!=null?`${n.lo} – ${n.hi}`:'≤ '+n.n}${n.unit}</td><td>${n.lo!=null?`± ${n.m}`:'≤ '+n.m}${n.unit}</td><td><span class="pill" style="${pillCss(m.sev)};padding:3px 9px">${label(m.sev)}</span></td></tr>`;}).join('')
+      Object.keys(METRICS).filter(k=>A.M[k]).map(k=>{const m=A.M[k],n=S.norms[METRICS[k].norm]; return `<tr><td>${esc(METRICS[k].label||n.label)}</td><td><b>${m.est?'≈ ':''}${fmt(m.v)}${n.unit}</b>${m.est?' <span style="font-size:9px">(estimated)</span>':''}</td><td>${n.lo!=null?`${n.lo} – ${n.hi}`:'≤ '+n.n}${n.unit}</td><td>${n.lo!=null?`± ${n.m}`:'≤ '+n.m}${n.unit}</td><td><span class="pill" style="${pillCss(m.sev)};padding:3px 9px">${label(m.sev)}</span></td></tr>`;}).join('')
     }</tbody></table><div class="small">Plumb-line values are % of ear-to-ankle height. Angles measured from 2D photographs with on-device landmark detection; screening values to be confirmed clinically. Norms follow Kendall plumb-line alignment and published photogrammetry ranges, adjustable by the clinic.</div></div></div>${foot()}</section>` : '';
   const page4 = showClin && hasGait ? `<section class="rpage">${slim('Gait values')}
     <div class="body"><div class="sec"><h3>Gait measurements</h3><table><thead><tr><th>Measure</th><th>Value</th><th>Typical</th><th>Status</th></tr></thead><tbody>${
-      Object.keys(GM).filter(k=>GA.M[k]).map(k=>{const m=GA.M[k],n=S.gaitNorms[GM[k].n]; return `<tr><td>${esc(GM[k].label||n.label)}</td><td><b>${fmt(m.v,n.d??1)}${n.unit}</b></td><td>${n.lo} – ${n.hi}${n.unit}</td><td><span class="pill" style="${pillCss(m.sev)};padding:3px 9px">${label(m.sev)}</span></td></tr>`;}).join('')
+      Object.keys(GM).filter(k=>GA.M[k]).map(k=>{const m=GA.M[k],n=S.gaitNorms[GM[k].n]; return `<tr><td>${esc(GM[k].label||n.label)}</td><td><b>${m.est?'≈ ':''}${fmt(m.v,n.d??1)}${n.unit}</b>${m.est?' <span style="font-size:9px">(estimated)</span>':''}</td><td>${n.lo} – ${n.hi}${n.unit}</td><td><span class="pill" style="${pillCss(m.sev)};padding:3px 9px">${label(m.sev)}</span></td></tr>`;}).join('')
     }</tbody></table><div class="small">Measured from 2D video with on-device pose tracking. Heel strike and toe-off are found from foot position relative to the pelvis. Typical ranges are adult values, adjustable by the clinic.</div></div></div>${foot()}</section>` : '';
 
   if (hasGait && S.gait.summary==null) S.gait.summary = gaitSummary();
@@ -2321,15 +2974,19 @@ async function makePDF(){
 }
 function sessionData(slim=false){
   return {app:'MotionPlus',kind:'static-posture',version:1,savedAt:new Date().toISOString(),patient:{...S.patient},
-    views:Object.fromEntries(Object.entries(S.views).filter(([,v])=>v?.pts).map(([k,v])=>[k,{w:v.w,h:v.h,pts:v.pts,manual:v.manual,spine:v.spine||null}])),
+    views:Object.fromEntries(Object.entries(S.views).filter(([,v])=>v?.pts).map(([k,v])=>[k,{w:v.w,h:v.h,pts:v.pts,manual:v.manual,spine:v.spine||null,
+      ...(v.vis?{vis:v.vis}:{}),...(v.spread?{spread:v.spread}:{}),...(v.q&&Object.keys(v.q).length?{q:v.q}:{}),...(v.pel?{pel:v.pel}:{}),...(v.shots?{shots:v.shots}:{})}])),
+    extra:Object.fromEntries(Object.entries(S.extra||{}).filter(([,x])=>x?.pts).map(([k,x])=>[k,{w:x.w,h:x.h,pts:x.pts,q:x.q||{}}])),
     overrides:S.overrides,exercises:S.exercises,summary:S.summary,notes:S.notes,norms:S.norms,
     regionScores:Object.fromEntries(A.regions.map(r=>[r.k,r.score])),regionStatus:Object.fromEntries(A.regions.map(r=>[r.k,r.status])),overall:A.overall,
-    metrics:Object.fromEntries(Object.entries(A.M).map(([k,m])=>[k,+m.v.toFixed(2)])),
-    gait:{side:slim?null:gaitPack(S.gait.side),back:slim?null:gaitPack(S.gait.back),overrides:S.gait.overrides,exercises:S.gait.exercises,summary:S.gait.summary,
-      overall:GA?.overall??null,metrics:GA?Object.fromEntries(Object.entries(GA.M).map(([k,m])=>[k,+m.v.toFixed(3)])):{}}};
+    metrics:Object.fromEntries(Object.entries(A.M).filter(([,m])=>!m.est).map(([k,m])=>[k,+m.v.toFixed(2)])),
+    metricsEst:Object.fromEntries(Object.entries(A.M).filter(([,m])=>m.est).map(([k,m])=>[k,+m.v.toFixed(2)])),
+    gait:{timed:S.timed||{},side:slim?null:gaitPack(S.gait.side),back:slim?null:gaitPack(S.gait.back),overrides:S.gait.overrides,exercises:S.gait.exercises,summary:S.gait.summary,
+      overall:GA?.overall??null,metrics:GA?Object.fromEntries(Object.entries(GA.M).filter(([,m])=>!m.est).map(([k,m])=>[k,+m.v.toFixed(3)])):{},
+      metricsEst:GA?Object.fromEntries(Object.entries(GA.M).filter(([,m])=>m.est).map(([k,m])=>[k,+m.v.toFixed(3)])):{}}};
 }
 function gaitPack(G){ if(!G) return null; const r=v=>Math.round(v*10)/10;
-  return {kind:G.kind,fps:G.fps,w:G.w,h:G.h,synthetic:!!G.synthetic,t:G.t.map(v=>+v.toFixed(3)),frames:G.frames.map(P=>P&&Object.fromEntries(GK.map(k=>[k,{x:r(P[k].x),y:r(P[k].y),v:+(P[k].v??1).toFixed(2)}])))};
+  return {kind:G.kind,fps:G.fps,w:G.w,h:G.h,synthetic:!!G.synthetic,t:G.t.map(v=>+v.toFixed(3)),...(G.bands?{bands:G.bands}:{}),frames:G.frames.map(P=>P&&Object.fromEntries(GKA.filter(k=>P[k]).map(k=>[k,{x:r(P[k].x),y:r(P[k].y),v:+(P[k].v??1).toFixed(2)}])))};
 }
 function rememberSession(d){
   // One visit per patient per day; the history keeps scores, measures and landmarks, not gait video points.
@@ -2554,14 +3211,22 @@ function cleanSession(d){
   const pts=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>/^[A-Za-z0-9]+$/.test(k)).map(([k,q])=>[k,k==='confirmed'?!!q:pt(q)])):null;
   const nums=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>/^\w+$/.test(k)).map(([k,v])=>[k,num(v)])):{};
   const st=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>/^\w+$/.test(k)).map(([k,v])=>[k,['ok','train','treat','na'].includes(v)?v:'na'])):{};
-  const g=G=>G&&typeof G==='object'&&Array.isArray(G.frames)?{kind:str(G.kind),fps:num(G.fps)||25,w:num(G.w)||640,h:num(G.h)||480,synthetic:!!G.synthetic,t:(G.t||[]).map(v=>num(v)??0),frames:G.frames.map(P=>pts(P))}:null;
+  const bands=o=>{ const b=o&&typeof o==='object'?Object.fromEntries(['lAnk','rAnk'].filter(k=>o[k]===true).map(k=>[k,true])):{}; return Object.keys(b).length?b:null; };
+  const g=G=>G&&typeof G==='object'&&Array.isArray(G.frames)?{kind:str(G.kind),fps:num(G.fps)||25,w:num(G.w)||640,h:num(G.h)||480,synthetic:!!G.synthetic,t:(G.t||[]).map(v=>num(v)??0),frames:G.frames.map(P=>pts(P)),...(bands(G.bands)?{bands:bands(G.bands)}:{})}:null;
+  const qs=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k,v])=>/^[A-Za-z0-9]+$/.test(k)&&['fixed','marker'].includes(v))):{};
+  const nm=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>/^[A-Za-z0-9]+$/.test(k)).map(([k,v])=>[k,num(v)]).filter(([,v])=>v!=null)):null;
+  const trials=t=>Array.isArray(t)?t.map(num).filter(v=>v!=null&&v>0&&v<600).slice(-3):[];
+  const timed=T=>T&&typeof T==='object'?{...(T.walk?{walk:{dist:[4,5,6,10].includes(num(T.walk.dist))?num(T.walk.dist):10,trials:trials(T.walk.trials)}}:{}),...(T.tug?{tug:{trials:trials(T.tug.trials)}}:{})}:{};
   const out={...d, app:'MotionPlus', patient:Object.fromEntries(Object.entries(d.patient||{}).map(([k,v])=>[k,str(v)])),
     // A view missing any landmark the analysis needs is dropped rather than crashing the page.
-    views:Object.fromEntries(Object.entries(d.views||{}).filter(([k,v])=>VIEWS.some(q=>q.k===k) && keysFor(k).every(q=>v?.pts?.[q])).map(([k,v])=>{ const sp=pts(v?.spine); return [k,{w:num(v?.w)||600,h:num(v?.h)||1000,pts:pts(v.pts),manual:!!v?.manual,spine:sp&&SPINE.every(q=>sp[q])?sp:null}]; })),
+    views:Object.fromEntries(Object.entries(d.views||{}).filter(([k,v])=>VIEWS.some(q=>q.k===k) && keysFor(k).every(q=>v?.pts?.[q])).map(([k,v])=>{ const sp=pts(v?.spine), pl=v?.pel&&typeof v.pel==='object'&&PEL[k]?.every(n=>v.pel[n])?{...Object.fromEntries(PEL[k].map(n=>[n,pt(v.pel[n])])),confirmed:!!v.pel.confirmed}:null; return [k,{w:num(v?.w)||600,h:num(v?.h)||1000,pts:pts(v.pts),manual:!!v?.manual,spine:sp&&SPINE.every(q=>sp[q])?sp:null,
+      ...(nm(v.vis)?{vis:nm(v.vis)}:{}),...(nm(v.spread)?{spread:nm(v.spread)}:{}),q:qs(v.q),...(pl&&Object.keys(pl).length>1?{pel:pl}:{}),...(num(v.shots)?{shots:num(v.shots)}:{})}]; })),
+    extra:Object.fromEntries(Object.entries(d.extra||{}).filter(([k,x])=>EXTRA.some(q=>q.k===k)&&x?.pts).map(([k,x])=>[k,{k,w:num(x.w)||600,h:num(x.h)||800,pts:pts(x.pts),q:qs(x.q)}]).filter(([k,x])=>EXTRA.find(q=>q.k===k).keys.every(p=>x.pts?.[p]))),
+    metricsEst:nums(d.metricsEst),
     regionScores:nums(d.regionScores), regionStatus:st(d.regionStatus), overall:num(d.overall), metrics:nums(d.metrics),
     overrides:st(d.overrides), exercises:Object.fromEntries(Object.entries(d.exercises||{}).map(([k,a])=>[k,Array.isArray(a)?a.map(str):[]])),
     summary:d.summary==null?null:str(d.summary), notes:str(d.notes), savedAt:str(d.savedAt),
-    gait:d.gait?{side:g(d.gait.side),back:g(d.gait.back),overrides:st(d.gait.overrides),exercises:Object.fromEntries(Object.entries(d.gait.exercises||{}).map(([k,a])=>[k,Array.isArray(a)?a.map(str):[]])),summary:d.gait.summary==null?null:str(d.gait.summary),overall:num(d.gait.overall),metrics:nums(d.gait.metrics)}:null};
+    gait:d.gait?{side:g(d.gait.side),back:g(d.gait.back),overrides:st(d.gait.overrides),exercises:Object.fromEntries(Object.entries(d.gait.exercises||{}).map(([k,a])=>[k,Array.isArray(a)?a.map(str):[]])),summary:d.gait.summary==null?null:str(d.gait.summary),overall:num(d.gait.overall),metrics:nums(d.gait.metrics),metricsEst:nums(d.gait.metricsEst),timed:timed(d.gait.timed)}:null};
   if (d.norms && typeof d.norms==='object') out.norms=Object.fromEntries(Object.entries(DEFAULT_NORMS).map(([k,n])=>[k,{...n,...Object.fromEntries(['n','m','lo','hi'].filter(f=>num(d.norms[k]?.[f])!=null).map(f=>[f,num(d.norms[k][f])]))}]));
   else delete out.norms;
   return out;
@@ -2577,6 +3242,7 @@ function restoreSession(d){
   S.example=false; S.patient={...d.patient}; S.views={}; for(const [k,v] of Object.entries(d.views||{})) S.views[k]={...v,src:null,checks:[]};
   S.overrides=d.overrides||{}; S.exercises=d.exercises||{}; S.summary=d.summary??null; S.notes=d.notes||''; if(d.norms) S.norms=d.norms; S.previous=null;
   S.gait={...emptyGait(), side:d.gait?.side||null, back:d.gait?.back||null, overrides:d.gait?.overrides||{}, exercises:d.gait?.exercises||{}, summary:d.gait?.summary??null};
+  S.extra=Object.fromEntries(Object.entries(d.extra||{}).map(([k,x])=>[k,{...x,k,src:null}])); S.timed=structuredClone(d.gait?.timed||{});
   $('#exampleBanner').hidden=true; fillPatientForm(); renderCaptures(); refreshAll(); toast('Session reopened.');
 }
 
@@ -2651,13 +3317,16 @@ function embedSummary(){
     return {score:n, rating:rate(n),
       findings:GA.findings.filter(([s])=>s!=='ok').map(([,x])=>x),
       focus:GA.areas.filter(a=>a.status==='treat'||a.status==='train').map(a=>{ const ex=gaitExercises(a,GA.M)[0]; return `${a.label}: ${label(a.status)}${ex?' · '+ex:''}`; }),
-      measures:Object.keys(GM).filter(k=>GA.M[k]).map(k=>{ const m=GA.M[k], nn=S.gaitNorms[GM[k].n]; return `${GM[k].label||nn.label}: ${fmt(m.v,nn.d??1)}${nn.unit} (${label(m.sev)})`; })};
+      measures:[...Object.keys(GM).filter(k=>GA.M[k]).map(k=>{ const m=GA.M[k], nn=S.gaitNorms[GM[k].n]; return m.est?`${GM[k].label||nn.label}: ≈ ${fmt(m.v,nn.d??1)}${nn.unit} (estimated, not scored)`:`${GM[k].label||nn.label}: ${fmt(m.v,nn.d??1)}${nn.unit} (${label(m.sev)})`; }),
+        ...(clothing()!=='fitted'?[`Clothing: ${CLOTHING[clothing()].label}`]:[])]};
   }
   if (!A || A.overall==null) return null; const n=Math.round(A.overall);
   return {score:n, rating:rate(n),
     findings:A.patterns.filter(([s])=>s!=='ok').map(([,x])=>x),
     focus:A.regions.filter(r=>r.status==='treat'||r.status==='train').map(r=>{ const ex=exercisesFor(r,A.M)[0]; return `${r.label}: ${label(r.status)}${ex?' · '+ex:''}`; }),
-    measures:Object.keys(METRICS).filter(k=>A.M[k]).map(k=>{ const m=A.M[k], nn=S.norms[METRICS[k].norm]; return `${METRICS[k].label||nn.label}: ${fmt(m.v)}${nn.unit} (${label(m.sev)})`; })};
+    measures:[...Object.keys(METRICS).filter(k=>A.M[k]).map(k=>{ const m=A.M[k], nn=S.norms[METRICS[k].norm]; return m.est?`${METRICS[k].label||nn.label}: ≈ ${fmt(m.v)}${nn.unit} (estimated, not scored)`:`${METRICS[k].label||nn.label}: ${fmt(m.v)}${nn.unit} (${label(m.sev)})`; }),
+      ...(A.symmetry?.score!=null?[`Symmetry: ${Math.round(A.symmetry.score)} / 100`]:[]),
+      ...(clothing()!=='fitted'?[`Clothing: ${CLOTHING[clothing()].label}`]:[])]};
 }
 function updateEmbedBar(){
   const sm=embedSummary(), gait=EMBED==='gait';
@@ -2680,6 +3349,7 @@ async function embedSave(){
 function showTab(t){
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===t));
   document.querySelectorAll('[data-pane]').forEach(p=>p.hidden = p.dataset.pane!==t);
+  if (t!=='capture' && privacy()==='stick'){ editing=null; spineEdit=null; pelEdit=null; exEdit=null; purgePhotos(); }
   if (t==='analysis'||t==='report') refreshAll();
   if (t==='capture') renderCaptures();
   if (t==='gait'||t==='progress'){ refreshAll(); }
@@ -2707,9 +3377,10 @@ const savedG = store.get('mp.gaitNorms',null); if (savedG) S.gaitNorms = {...str
 $('#gResetNorms').onclick=()=>{ S.gaitNorms=structuredClone(GAIT_NORMS); store.set('mp.gaitNorms',S.gaitNorms); renderGaitNorms(); refreshAll(); };
 const savedNorms = store.get('mp.norms',null); if (savedNorms) S.norms = {...structuredClone(DEFAULT_NORMS), ...savedNorms};
 if (!EMBED && 'serviceWorker' in navigator && !window.claude && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
-if (EMBED) await embedBoot();
+function loadPrivacy(){ const p=store.get('mp.privacy','face'); S.privacy=PRIVACY[p]?p:'face'; document.documentElement.dataset.privacy=S.privacy; }
+if (EMBED){ await embedBoot(); loadPrivacy(); renderCaptures(); renderClothing(); }
 else {
-  loadExample(); $('#exampleBanner').hidden=false;
+  loadPrivacy(); loadExample(); $('#exampleBanner').hidden=false;
   fillPatientForm(); renderNorms(); renderGaitNorms(); fillPrevSelect(); renderCaptures(); refreshAll();
   let startTab='analysis'; try{ startTab = sessionStorage.getItem('mp.tab') || 'analysis'; }catch{}
   showTab(startTab);
