@@ -2432,10 +2432,23 @@ async function previewPdf(filename, blob) {
 
 /* ---------- Chrome ---------- */
 let view = {};
-function go(name, ...args) { if (name !== "tool") { document.body.classList.remove("toolmode"); toolCtx = null; } if (name !== "gonio") gzStop(); if (name !== "explain") document.body.classList.remove("lightpage"); if (name !== "consult") consultLeave(); closeSheet(true); tmStop();
+function go(name, ...args) {
+  // Leaving a screen stops its camera, timers and voice; a phone without one of those features must still be able to move on.
+  const tidy = f => { try { f(); } catch (e) { console.error(e); } };
+  if (name !== "tool") { document.body.classList.remove("toolmode"); toolCtx = null; } if (name !== "gonio") tidy(gzStop); if (name !== "explain") document.body.classList.remove("lightpage"); if (name !== "consult") tidy(consultLeave); tidy(() => closeSheet(true)); tidy(tmStop);
   const was = navKey(); if (was) navScroll[was] = scrollY; const dir = navDir(name);
   view = { name, args }; render(); window.scrollTo(0, dir === "back" ? navScroll[navKey()] || 0 : 0); animateNav(dir); const h = $("#app h1")?.textContent.trim(); document.title = h && h !== "Home" ? `${h} · MotionPlus Pro` : "MotionPlus Pro"; }
-function render() { (VIEWS[view.name] || VIEWS.patients)(...(view.args || [])); }
+// A screen that fails to draw shows what went wrong and a way out, never a blank page.
+function render() { try { (VIEWS[view.name] || VIEWS.patients)(...(view.args || [])); } catch (e) { console.error(e); crashView(e); } }
+function crashView(e) {
+  const msg = String(e?.message || e || "Error").slice(0, 200);
+  try { if (db?.settings?.pilot) { (db.feedback ||= []).push({ id: uid(), kind: "error", date: today(), text: msg, ctx: { screen: view.name } }); save(); } } catch (x) {}
+  try { chrome(view.name === "today" ? "today" : view.name === "patients" ? "patients" : null); } catch (x) {}
+  $("#app").innerHTML = `<header><div class="grow"><div class="psub">MotionPlus Pro</div><h1>This screen didn't open</h1></div></header>
+  <div class="stack"><section class="cont"><p>Your records are safe on this device. Something in this screen could not be drawn.</p>
+  <p class="note">Details for support: ${esc(view.name)} · ${esc(msg)}</p>
+  <div class="actions"><button class="primary" data-act="tab" data-tab="patients">Open Patients</button><button data-act="reload">Reload app</button></div></section></div>`;
+}
 function chrome(tab, barHtml) {
   $("#tabs").hidden = !tab; $("#bar").hidden = !barHtml; $("#barIn").innerHTML = barHtml || "";
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
@@ -2655,8 +2668,10 @@ function improving() {
 }
 VIEWS.today = () => {
   chrome("today");
-  const s = db.settings, ss = db.session, sx = ss && P(ss.pid) ? { s: ss, p: P(ss.pid), n: Object.keys(ss.done).length, of: ss.plan.length } : null, di = draftInfo(), due = retestsDue(), imp = improving(), wk = db.assessments.filter(a => a.date >= daysAgo(6)).length;
-  const recent = db.assessments.filter(a => P(a.pid) && inScope(P(a.pid))).sort(byDate).reverse().slice(0, 4);
+  // Each part is drawn on its own, so one unreadable record can't blank the whole Home screen.
+  const safe = (f, d) => { try { return f(); } catch (e) { console.error(e); return d; } };
+  const s = db.settings, ss = db.session, sx = safe(() => ss && P(ss.pid) && ss.plan?.length ? { s: ss, p: P(ss.pid), n: Object.keys(ss.done || {}).length, of: ss.plan.length } : null, null), di = safe(draftInfo, null), due = safe(retestsDue, []).filter(a => P(a.pid)), imp = safe(improving, { up: 0, n: 0 }), wk = db.assessments.filter(a => a?.date >= daysAgo(6)).length;
+  const recent = safe(() => db.assessments.filter(a => P(a.pid) && inScope(P(a.pid))).sort(byDate).reverse().slice(0, 4), []);
   const where = [s.mode === "solo" ? s.therapist : s.clinic, s.mode === "solo" ? "" : s.branch, new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })].filter(Boolean).map(esc).join(" · ");
   $("#app").innerHTML = `
   <header class="thead">${RP_MARK("rpmark hm")}<div class="grow"><div class="psub">${where}${navigator.onLine === false ? ' <span class="offl">Offline · saving on this device</span>' : ""}</div><h1>${greet()}</h1></div>${pinKey ? `<button class="ghost headlock" data-act="lockNow" aria-label="Lock the app">${LOCK_IC}</button>` : ""}</header>
@@ -2697,8 +2712,8 @@ VIEWS.today = () => {
       return `<div class="trow"><span class="sic">${IC.clock}</span><span class="grow"><b>${esc(p.code)}</b><small>${esc(t?.short || t?.name || "")} · last ${wks} weeks ago</small></span><button class="sm" data-act="startForm" data-tid="${a.tid}" data-pid="${a.pid}" aria-label="Re-test ${esc(p.code)} ${esc(t?.short || "")}">Start</button></div>`; }).join("")}</div>` : ""}
     ${toolsPromo()}
     <h2 class="sec">Recent</h2>
-    <div class="card list">${recent.map(a => { const p = P(a.pid), t = getTpl(a), r = runScore(t, a.values, p);
-      return `<button class="trow" data-act="result" data-id="${a.id}"><span class="avatar sm">${esc(p.code.split("-").pop())}</span><span class="grow"><b>${esc(t?.short || t?.name || "")} · ${esc(p.code)}</b><small>${fmtShort(a.date)} · ${esc(r.txt)}</small></span>${chip(r.band)}</button>`; }).join("") || `<div class="empty">Assessments you save show up here.</div>`}</div>
+    <div class="card list">${recent.map(a => safe(() => { const p = P(a.pid), t = getTpl(a), r = runScore(t, a.values, p);
+      return `<button class="trow" data-act="result" data-id="${a.id}"><span class="avatar sm">${esc(p.code.split("-").pop())}</span><span class="grow"><b>${esc(t?.short || t?.name || "")} · ${esc(p.code)}</b><small>${fmtShort(a.date)} · ${esc(r.txt)}</small></span>${chip(r.band)}</button>`; }, "")).join("") || `<div class="empty">Assessments you save show up here.</div>`}</div>
   </div>`;
 };
 
@@ -4205,7 +4220,7 @@ function consultSlides(p) {
   return S;
 }
 function consultLeave() {
-  anatStop(); nvStop(); if (GT) { cancelAnimationFrame(GT.raf); GT = null; } speechSynthesis?.cancel(); if (LV) { cancelAnimationFrame(LV.raf); LV = null; } document.body.classList.remove("consult");
+  anatStop(); nvStop(); if (GT) { cancelAnimationFrame(GT.raf); GT = null; } window.speechSynthesis?.cancel(); if (LV) { cancelAnimationFrame(LV.raf); LV = null; } document.body.classList.remove("consult");
   if (CS.fs && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); CS.fs = false;
 }
 VIEWS.consult = pid => {
@@ -4265,7 +4280,7 @@ const CONSULT_ACT = {
   cNav: d => consultTo(CS.i + +d.v),
   cDot: d => consultTo(+d.i),
   cJoint: d => { CS.joint = d.k; anatStop(); nvStop(); render(); },
-  cVoice: (d, b) => { CS.voice = !CS.voice; b.setAttribute("aria-pressed", CS.voice); if (CS.voice) { anatStory(false); consultSpeak(CS.say); } else speechSynthesis.cancel(); hz("tap"); },
+  cVoice: (d, b) => { CS.voice = !CS.voice; b.setAttribute("aria-pressed", CS.voice); if (CS.voice) { anatStory(false); consultSpeak(CS.say); } else window.speechSynthesis?.cancel(); hz("tap"); },
   cPhase: (d, b) => { const host = b.closest(".cin"); host.querySelectorAll(".cpstep").forEach(x => x.setAttribute("aria-pressed", x === b)); host.querySelectorAll(".cpitems").forEach(x => x.hidden = x.dataset.i !== d.i); hz("tap"); },
   cAns: (d, b) => { const q = b.closest(".cqi"); if (q.classList.contains("done")) return; q.classList.add("done"); b.classList.add(d.ok === "1" ? "ok" : "no"); q.querySelector('[data-ok="1"]').classList.add("ok");
     hz(d.ok === "1" ? "success" : "warn"); const all = [...b.closest(".cq").querySelectorAll(".cqi")], done = all.filter(x => x.classList.contains("done"));

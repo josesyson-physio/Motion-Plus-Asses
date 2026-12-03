@@ -260,7 +260,7 @@ function consultSlides(p) {
   return S;
 }
 function consultLeave() {
-  anatStop(); nvStop(); if (GT) { cancelAnimationFrame(GT.raf); GT = null; } speechSynthesis?.cancel(); if (LV) { cancelAnimationFrame(LV.raf); LV = null; } document.body.classList.remove("consult");
+  anatStop(); nvStop(); if (GT) { cancelAnimationFrame(GT.raf); GT = null; } window.speechSynthesis?.cancel(); if (LV) { cancelAnimationFrame(LV.raf); LV = null; } document.body.classList.remove("consult");
   if (CS.fs && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); CS.fs = false;
 }
 VIEWS.consult = pid => {
@@ -320,7 +320,7 @@ const CONSULT_ACT = {
   cNav: d => consultTo(CS.i + +d.v),
   cDot: d => consultTo(+d.i),
   cJoint: d => { CS.joint = d.k; anatStop(); nvStop(); render(); },
-  cVoice: (d, b) => { CS.voice = !CS.voice; b.setAttribute("aria-pressed", CS.voice); if (CS.voice) { anatStory(false); consultSpeak(CS.say); } else speechSynthesis.cancel(); hz("tap"); },
+  cVoice: (d, b) => { CS.voice = !CS.voice; b.setAttribute("aria-pressed", CS.voice); if (CS.voice) { anatStory(false); consultSpeak(CS.say); } else window.speechSynthesis?.cancel(); hz("tap"); },
   cPhase: (d, b) => { const host = b.closest(".cin"); host.querySelectorAll(".cpstep").forEach(x => x.setAttribute("aria-pressed", x === b)); host.querySelectorAll(".cpitems").forEach(x => x.hidden = x.dataset.i !== d.i); hz("tap"); },
   cAns: (d, b) => { const q = b.closest(".cqi"); if (q.classList.contains("done")) return; q.classList.add("done"); b.classList.add(d.ok === "1" ? "ok" : "no"); q.querySelector('[data-ok="1"]').classList.add("ok");
     hz(d.ok === "1" ? "success" : "warn"); const all = [...b.closest(".cq").querySelectorAll(".cqi")], done = all.filter(x => x.classList.contains("done"));

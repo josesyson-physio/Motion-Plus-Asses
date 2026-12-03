@@ -188,10 +188,23 @@ async function previewPdf(filename, blob) {
 
 /* ---------- Chrome ---------- */
 let view = {};
-function go(name, ...args) { if (name !== "tool") { document.body.classList.remove("toolmode"); toolCtx = null; } if (name !== "gonio") gzStop(); if (name !== "explain") document.body.classList.remove("lightpage"); if (name !== "consult") consultLeave(); closeSheet(true); tmStop();
+function go(name, ...args) {
+  // Leaving a screen stops its camera, timers and voice; a phone without one of those features must still be able to move on.
+  const tidy = f => { try { f(); } catch (e) { console.error(e); } };
+  if (name !== "tool") { document.body.classList.remove("toolmode"); toolCtx = null; } if (name !== "gonio") tidy(gzStop); if (name !== "explain") document.body.classList.remove("lightpage"); if (name !== "consult") tidy(consultLeave); tidy(() => closeSheet(true)); tidy(tmStop);
   const was = navKey(); if (was) navScroll[was] = scrollY; const dir = navDir(name);
   view = { name, args }; render(); window.scrollTo(0, dir === "back" ? navScroll[navKey()] || 0 : 0); animateNav(dir); const h = $("#app h1")?.textContent.trim(); document.title = h && h !== "Home" ? `${h} · MotionPlus Pro` : "MotionPlus Pro"; }
-function render() { (VIEWS[view.name] || VIEWS.patients)(...(view.args || [])); }
+// A screen that fails to draw shows what went wrong and a way out, never a blank page.
+function render() { try { (VIEWS[view.name] || VIEWS.patients)(...(view.args || [])); } catch (e) { console.error(e); crashView(e); } }
+function crashView(e) {
+  const msg = String(e?.message || e || "Error").slice(0, 200);
+  try { if (db?.settings?.pilot) { (db.feedback ||= []).push({ id: uid(), kind: "error", date: today(), text: msg, ctx: { screen: view.name } }); save(); } } catch (x) {}
+  try { chrome(view.name === "today" ? "today" : view.name === "patients" ? "patients" : null); } catch (x) {}
+  $("#app").innerHTML = `<header><div class="grow"><div class="psub">MotionPlus Pro</div><h1>This screen didn't open</h1></div></header>
+  <div class="stack"><section class="cont"><p>Your records are safe on this device. Something in this screen could not be drawn.</p>
+  <p class="note">Details for support: ${esc(view.name)} · ${esc(msg)}</p>
+  <div class="actions"><button class="primary" data-act="tab" data-tab="patients">Open Patients</button><button data-act="reload">Reload app</button></div></section></div>`;
+}
 function chrome(tab, barHtml) {
   $("#tabs").hidden = !tab; $("#bar").hidden = !barHtml; $("#barIn").innerHTML = barHtml || "";
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));

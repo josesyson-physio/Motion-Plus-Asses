@@ -203,8 +203,10 @@ function improving() {
 }
 VIEWS.today = () => {
   chrome("today");
-  const s = db.settings, ss = db.session, sx = ss && P(ss.pid) ? { s: ss, p: P(ss.pid), n: Object.keys(ss.done).length, of: ss.plan.length } : null, di = draftInfo(), due = retestsDue(), imp = improving(), wk = db.assessments.filter(a => a.date >= daysAgo(6)).length;
-  const recent = db.assessments.filter(a => P(a.pid) && inScope(P(a.pid))).sort(byDate).reverse().slice(0, 4);
+  // Each part is drawn on its own, so one unreadable record can't blank the whole Home screen.
+  const safe = (f, d) => { try { return f(); } catch (e) { console.error(e); return d; } };
+  const s = db.settings, ss = db.session, sx = safe(() => ss && P(ss.pid) && ss.plan?.length ? { s: ss, p: P(ss.pid), n: Object.keys(ss.done || {}).length, of: ss.plan.length } : null, null), di = safe(draftInfo, null), due = safe(retestsDue, []).filter(a => P(a.pid)), imp = safe(improving, { up: 0, n: 0 }), wk = db.assessments.filter(a => a?.date >= daysAgo(6)).length;
+  const recent = safe(() => db.assessments.filter(a => P(a.pid) && inScope(P(a.pid))).sort(byDate).reverse().slice(0, 4), []);
   const where = [s.mode === "solo" ? s.therapist : s.clinic, s.mode === "solo" ? "" : s.branch, new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })].filter(Boolean).map(esc).join(" · ");
   $("#app").innerHTML = `
   <header class="thead">${RP_MARK("rpmark hm")}<div class="grow"><div class="psub">${where}${navigator.onLine === false ? ' <span class="offl">Offline · saving on this device</span>' : ""}</div><h1>${greet()}</h1></div>${pinKey ? `<button class="ghost headlock" data-act="lockNow" aria-label="Lock the app">${LOCK_IC}</button>` : ""}</header>
@@ -245,8 +247,8 @@ VIEWS.today = () => {
       return `<div class="trow"><span class="sic">${IC.clock}</span><span class="grow"><b>${esc(p.code)}</b><small>${esc(t?.short || t?.name || "")} · last ${wks} weeks ago</small></span><button class="sm" data-act="startForm" data-tid="${a.tid}" data-pid="${a.pid}" aria-label="Re-test ${esc(p.code)} ${esc(t?.short || "")}">Start</button></div>`; }).join("")}</div>` : ""}
     ${toolsPromo()}
     <h2 class="sec">Recent</h2>
-    <div class="card list">${recent.map(a => { const p = P(a.pid), t = getTpl(a), r = runScore(t, a.values, p);
-      return `<button class="trow" data-act="result" data-id="${a.id}"><span class="avatar sm">${esc(p.code.split("-").pop())}</span><span class="grow"><b>${esc(t?.short || t?.name || "")} · ${esc(p.code)}</b><small>${fmtShort(a.date)} · ${esc(r.txt)}</small></span>${chip(r.band)}</button>`; }).join("") || `<div class="empty">Assessments you save show up here.</div>`}</div>
+    <div class="card list">${recent.map(a => safe(() => { const p = P(a.pid), t = getTpl(a), r = runScore(t, a.values, p);
+      return `<button class="trow" data-act="result" data-id="${a.id}"><span class="avatar sm">${esc(p.code.split("-").pop())}</span><span class="grow"><b>${esc(t?.short || t?.name || "")} · ${esc(p.code)}</b><small>${fmtShort(a.date)} · ${esc(r.txt)}</small></span>${chip(r.band)}</button>`; }, "")).join("") || `<div class="empty">Assessments you save show up here.</div>`}</div>
   </div>`;
 };
 
