@@ -480,6 +480,7 @@ addEventListener("message", e => {
 /*PILOT*/
 /*CONSULT*/
 /*CAMP*/
+/*CAMPROOM*/
 /*ANAT*/
 /*NEURO*/
 /*CARDIO*/
@@ -1315,6 +1316,7 @@ const ACT = {
   ...PILOT_ACT,
   ...CONSULT_ACT,
   ...CAMP_ACT,
+  ...CC_ACT,
   ...ANAT_ACT,
   ...NEURO_ACT,
   ...CARDIO_ACT,

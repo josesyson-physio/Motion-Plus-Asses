@@ -48,7 +48,7 @@ function ccFind(p, d) {
   { const ang = M.fwdHead ?? (M.headFwdCm != null ? Math.atan(M.headFwdCm / 12) * 180 / Math.PI : null), s = Math.max(sev(M.fwdHead, 10, 20), sev(M.headFwdCm, 3, 6), sevLo(M.cva, 48, 42));
     if (s) add({ id: "head", reg: "neck", sev: s, est: est("fwdHead", "headFwdCm", "cva"), area: "Neck", title: "Your head sits ahead of your shoulders",
       val: M.headFwdCm != null ? `${r1(M.headFwdCm)} cm` : `${Math.round(ang)}°`, valSub: M.headFwdCm != null ? `forward${M.fwdHead != null ? ` · ${Math.round(M.fwdHead)}°` : ""}` : "forward tilt", norm: M.headFwdCm != null ? "Typical: under 3 cm" : "Typical: under 10°",
-      lever: { kind: "head", ang: Math.max(0, ang || 0) }, cls: "First-class lever: a see-saw",
+      lever: { kind: "head", ang: Math.max(0, ang || 0), cm: M.headFwdCm }, cls: "First-class lever: a see-saw",
       why: ["Hours looking down at a phone, books or a screen", "The head drifts forward, so its lever gets longer", "Muscles at the back of the neck pull harder all day", "Neck ache, tired shoulders, headaches"],
       prevent: [["eye", "Raise the screen or book to eye level"], ["clock", "Every 20 minutes: ears back over shoulders for 10 seconds"], ["bed", "One pillow that keeps the neck level"]],
       move: "Chin tuck: slide the chin straight back, hold 5 seconds, 10 times a day." }); }
@@ -75,7 +75,7 @@ function ccFind(p, d) {
         prevent: [["feet", "Stand with weight on both feet, not hanging on one hip"], ["chair", "Switch the leg you cross, or keep both feet flat"], ["walk", "Walk tall, with even steps"]],
         move: "Side-lying leg lift: top leg up and slightly back, 10 slow lifts each side." }); } }
   // Pelvis tipped forward.
-  { const s = Math.max(sev(M.pelvicTilt, 15, 20), sev(M.lordosis, 60, 70)); if (s) add({ id: "tilt", reg: "low", sev: s, est: est("pelvicTilt", "lordosis"), area: "Low back", title: "Your pelvis tips forward",
+  { const s = Math.max(sev(M.pelvicTilt, 15, 20), sev(M.lordosis, 60, 70)); if (s) add({ id: "tilt", reg: "low", sev: s, est: M.pelvicTilt != null ? est("pelvicTilt") : est("lordosis"), area: "Low back", title: "Your pelvis tips forward",
       val: M.pelvicTilt != null ? `${Math.round(M.pelvicTilt)}°` : `${Math.round(M.lordosis)}°`, valSub: M.pelvicTilt != null ? "pelvic tilt" : "low-back curve", norm: M.pelvicTilt != null ? "Typical: 4 to 15°" : "Typical: 40 to 60°",
       lever: { kind: "tilt", ang: M.pelvicTilt ?? 10 + (M.lordosis - 50) / 2 }, cls: "Pulley: the hip flexor over the pelvis",
       why: ["Long hours sitting with the hips bent", "The hip flexor shortens and runs over the front of the pelvis like a rope over a pulley", "It pulls the low back forward and tips the pelvis", "A deep low-back curve, ache after standing"],
@@ -111,12 +111,38 @@ function ccFind(p, d) {
   { const s = sev(M.atr, 5, 7); if (s) add({ id: "spine", reg: "spine", sev: s, est: false, area: "Spine", title: "Your back is uneven when you bend forward",
       val: `${r1(M.atr)}°`, valSub: "trunk rotation", norm: "Typical: under 5°. 7° or more: specialist check", lever: { kind: "spine", ang: M.atr }, cls: "A screening sign, not a lever problem",
       why: ["A sideways curve with a twist in the spine (scoliosis) can show this way", "The ribs on one side turn backward", "In bending, that side of the back sits higher", "Often painless; a check tells us if it needs follow-up"],
-      prevent: [["doc", s === 2 ? "See a spine specialist for a check; an X-ray may be advised" : "Recheck in 3 to 6 months, sooner during a growth spurt"], ["walk", "Stay active: sport and play are good for the spine"], ["bag", "Carry loads evenly on both sides"]],
+      prevent: [["doc", s === 2 ? "See a spine specialist for a check; an X-ray may be advised" : "Watch for changes during growth spurts and see a physio if it grows"], ["walk", "Stay active: sport and play are good for the spine"], ["bag", "Carry loads evenly on both sides"]],
       move: "No special exercise is needed before the check." }); }
   d.probs.sort((a, b) => b.sev - a.sev); d.probs = d.probs.slice(0, 6);
   const used = new Set(d.probs.map(x => x.reg.replace(/[LR]$/, ""))), any = Object.keys(M).length;
   d.ok = any ? [["neck", "Neck"], ["upper", "Upper back"], ["shoulder", "Shoulders"], ["pelvis", "Hips and pelvis"], ["knee", "Knees"], ["foot", "Feet"]].filter(([k]) => !used.has(k) && !(k === "upper" && used.has("spine"))).map(x => x[1]) : [];
 }
+
+
+/* Education for each finding: a fact worth remembering, a short rule to take home, and a common myth set straight. */
+const CC_EDU = {
+  head: { fact: "Bending the head forward 60° to look at a phone loads the neck with about 27 kg, as much as carrying a 7-year-old on the neck.", rule: ["Ears over shoulders", "Phone and books up at eye level"],
+    myth: ["Posture problems only happen to older people", "Neck strain from phones is now common in school children and young adults."] },
+  kyph: { fact: "Sitting slumped forward can nearly double the pressure inside the discs of the back compared with standing tall.", rule: ["Sit tall, back to the chair", "Hips right at the back of the seat"],
+    myth: ["Sitting straight like a soldier all day is the perfect posture", "Your best posture is your next one: changing position often matters more than one perfect position."] },
+  bag: { fact: "A school bag should weigh no more than a tenth of body weight. Many children carry one and a half to two times that.", rule: ["Two straps, not one", "Bag high, tight and light"],
+    myth: ["A heavy bag on one shoulder is fine for a short walk", "It's the daily repetition that counts: short carries add up over a whole school year."] },
+  hip: { fact: "On one leg, the hip joint carries about two and a half times body weight. The side hip muscles hold the pelvis level at every step.", rule: ["Stand on both feet", "Don't hang on one hip"],
+    myth: ["Only athletes need strong hip muscles", "Everyone uses them at every step: they keep the pelvis level when we walk."] },
+  tilt: { fact: "The psoas is the only muscle that joins the spine to the leg, so long sitting changes the low back as well as the hip.", rule: ["Move every 30 minutes", "Stand up, walk a few steps"],
+    myth: ["Back pain means you should rest in bed", "Gentle movement and walking usually help back pain settle faster than bed rest."] },
+  knee: { fact: "Climbing stairs loads the knee with about three times body weight, so the knee's line matters with every step.", rule: ["Knees over toes", "On stairs, squats and landings"],
+    myth: ["Knee pain means you should stop all activity", "Most knees do better with the right movement: how you move matters more than stopping."] },
+  lock: { fact: "Locked knees hand the load to ligaments. Muscles grow stronger with use, but stretched ligaments don't tighten again.", rule: ["Soft knees, never locked", "Shift weight when standing long"],
+    myth: ["Standing with the knees pushed back is good posture", "Slightly soft knees keep the muscles working and protect the ligaments."] },
+  foot: { fact: "Each foot has 26 bones and 33 joints, and takes more than your body weight at every walking step.", rule: ["Strong feet, firm shoes", "Barefoot on sand or grass when you can"],
+    myth: ["Flat feet always need special shoes", "Many flat feet work well. Support helps when the feet hurt or tire easily."] },
+  spine: { fact: "About 2 to 3 in every 100 children have a sideways curve of the spine. Most only need watching, and finding it early matters.", rule: ["Check the spine in growth spurts", "A specialist check if advised"],
+    myth: ["Carrying a bag causes scoliosis", "Bags don't cause scoliosis. It often runs in families and shows during growth."] },
+};
+const ccEdu = pr => CC_EDU[pr.id.replace(/[LR]$/, "")] || CC_EDU.head;
+const CC_MYTH_ANY = [["If it doesn't hurt, nothing is wrong", "Posture changes often build up quietly for years before they hurt. That's why we screen."], ["Good posture means standing stiff and straight", "Good posture is relaxed and balanced: ears, shoulders and hips stacked, and moving often."]];
+const CC_DOC = ["Pain that wakes you at night", "Numbness, tingling or weakness in an arm or leg", "Back or neck pain with fever or weight loss", "Pain after a fall or an injury", "Any change in bladder or bowel control: go the same day"];
 
 /* ---------- The lever drawings: one per finding, moving from typical (t=0) to this person (t=1) ---------- */
 const CL = { gold: "#ffd60a", ink: "#f6f1e3", mute: "#8b8678", eff: "#38d6c0", load: "#ff6b57", pivot: "#ffffff", bone: "#e9dfc8", line: "#2b2a26" };
@@ -131,14 +157,16 @@ const hansraj = a => { a = Math.max(0, Math.min(60, a)); for (let i = 1; i < HAN
 
 // Each returns { svg, read: [big, small] } for blend t between typical and this person, plus o (options like the bag weight or toe lift).
 const CL_DRAW = {
-  head(L, t) { const ang = lerp(4, L.ang, t), a = ang * Math.PI / 180, px = 196, py = 150, nb = { x: 182, y: 236 };
-    const hx = px + 72 * Math.sin(a) + 14, hy = py - 58 * Math.cos(a) + 6, kg = hansraj(ang), x = kg / 5.4;
-    const neck = `<path d="M${nb.x - 26},${nb.y} C${nb.x - 20},${nb.y - 40} ${px - 18},${py + 26} ${px - 6},${py}" stroke="${CL.bone}" stroke-width="16" fill="none" stroke-linecap="round" opacity=".9"/>`;
-    const head = (cx, cy, op = 1) => `<g opacity="${op}"><ellipse cx="${cx}" cy="${cy}" rx="44" ry="50" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".35"/><circle cx="${cx + 22}" cy="${cy - 8}" r="3.5" fill="${CL.ink}" opacity=".6"/></g>`;
-    const ms = `<path d="M${px - 30},${py - 16} Q${px - 52},${py + 40} ${nb.x - 56},${nb.y - 6}" stroke="${CL.eff}" stroke-width="${3 + x * 1.6}" fill="none" stroke-linecap="round" opacity=".95"/>`;
-    const svg = `${clGhost(head(px + 72 * Math.sin(4 * Math.PI / 180) + 14, py - 58 * Math.cos(4 * Math.PI / 180) + 6))}<line x1="${px}" y1="${py}" x2="${px}" y2="40" stroke="${CL.gold}" stroke-dasharray="5 6" opacity=".55"/>
-      ${neck}${ms}${head(hx, hy)}${clArrow(hx, hy + 8, hx, hy + 92, CL.load, 4, "Head weight", hx + 8, hy + 110, "start")}
-      ${clArrow(px - 40, py + 34, px - 60, py + 76, CL.eff, 3, "Neck muscles pull", px - 66, py + 96, "end")}${clPivot(px, py, "")}${clDim(px, hx, 252, `${(Math.tan(a) * 12).toFixed(1)} cm lever`)}`;
+  head(L, t) { const ang = lerp(3, L.ang, t), a = ang * Math.PI / 180, B = { x: 168, y: 232 }, len = 92, P = { x: B.x + len * Math.sin(a), y: B.y - len * Math.cos(a) }, kg = hansraj(ang), x = kg / 5.4;
+    const H = { x: P.x + 30 + 14 * Math.sin(a), y: P.y - 34 }, cm = L.cm != null ? lerp(1, L.cm, t) : Math.tan(a) * 12;
+    const vert = [...Array(6)].map((_, i) => { const u = (i + .5) / 6, cx = B.x + (P.x - B.x) * u, cy = B.y + (P.y - B.y) * u; return `<rect x="${(cx - 12).toFixed(1)}" y="${(cy - 6).toFixed(1)}" width="24" height="11" rx="4" fill="${CL.bone}" transform="rotate(${ang.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>`; }).join("");
+    const skull = (c, r, op = 1) => `<g opacity="${op}" transform="rotate(${(r * .5).toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)})"><path d="M${c.x - 44},${c.y + 6} C${c.x - 50},${c.y - 46} ${c.x - 8},${c.y - 66} ${c.x + 22},${c.y - 56} C${c.x + 50},${c.y - 46} ${c.x + 52},${c.y - 14} ${c.x + 48},${c.y + 4} L${c.x + 56},${c.y + 20} L${c.x + 46},${c.y + 24} C${c.x + 46},${c.y + 40} ${c.x + 38},${c.y + 52} ${c.x + 18},${c.y + 50} L${c.x - 12},${c.y + 44} C${c.x - 30},${c.y + 40} ${c.x - 42},${c.y + 26} ${c.x - 44},${c.y + 6}Z" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".35"/><circle cx="${c.x + 28}" cy="${c.y - 8}" r="3.5" fill="#3a3326"/></g>`;
+    const G = { x: B.x + 30 + 14 * Math.sin(.05), y: B.y - len - 34 };
+    const torso = `<path d="M70,272 C70,248 96,236 ${B.x - 24},${B.y + 4} L${B.x + 30},${B.y + 6} C${B.x + 70},${B.y + 12} 300,250 306,272Z" fill="#3a352a" opacity=".85"/><text x="300" y="266" text-anchor="end" class="cl-s">Shoulders</text>`;
+    const ms = `<path d="M${P.x - 34},${P.y - 18} C${P.x - 50},${P.y + 30} ${B.x - 40},${B.y - 30} ${B.x - 46},${B.y + 4}" stroke="${CL.eff}" stroke-width="${(3 + x * 1.5).toFixed(1)}" fill="none" stroke-linecap="round" opacity=".95"/>`;
+    const svg = `${torso}<line x1="${B.x}" y1="${B.y}" x2="${B.x}" y2="34" stroke="${CL.gold}" stroke-dasharray="5 6" opacity=".6"/><text x="${B.x - 6}" y="30" text-anchor="end" class="cl-s" fill="${CL.gold}">Ideal line</text>
+      ${clGhost(skull(G, 3))}${vert}${ms}${skull(H, ang)}${clArrow(H.x + 4, H.y + 4, H.x + 4, H.y + 86, CL.load, 4, "Head weight", H.x + 12, H.y + 70, "start")}
+      ${clArrow(B.x - 40, B.y - 50, B.x - 48, B.y - 8, CL.eff, 3, "Neck muscles pull", B.x - 56, B.y - 30, "end")}${clPivot(P.x, P.y + 4, "")}${clDim(B.x, H.x + 4, 22, `${cm.toFixed(1)} cm forward`)}`;
     return { svg, read: [`${x.toFixed(1)}×`, `the weight of your head on your neck muscles (≈ ${Math.round(kg)} kg for an adult)`] }; },
   kyph(L, t) { const k = lerp(36, L.ang, t), bend = (k - 30) / 40, cx = 210, base = 236;
     const sp = (b) => { const tx = cx + 40 * b, ty = 60; return `M${cx},${base} C${cx - 8},${base - 60} ${cx + 4 + 60 * b},${base - 110} ${tx},${ty + 16 * b}`; };
@@ -157,10 +185,10 @@ const CL_DRAW = {
       <circle cx="${cx}" cy="${cy - 46}" r="28" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".3"/>
       <rect x="${bx - 22}" y="${by + 22}" width="44" height="54" rx="10" fill="${CL.load}" opacity=".9"/><line x1="${bx}" y1="${by}" x2="${bx}" y2="${by + 24}" stroke="${CL.load}" stroke-width="3"/><text x="${bx}" y="${by + 55}" text-anchor="middle" class="cl-b" fill="#160b08">${kg} kg</text>
       ${clArrow(ex, cy + 70, ex, cy + 8, CL.eff, 3 + pull / 8, "Side muscles pull", ex + (bagL ? -8 : 8), cy + 92, bagL ? "end" : "start")}${clPivot(cx, cy, "")}
-      ${clDim(cx, bx, 34, "18 cm")}${clDim(Math.min(cx, ex), Math.max(cx, ex), 20, "5 cm", CL.eff)}<text x="${cx}" y="250" text-anchor="middle" class="cl-s">Tilt drawn larger to show it</text>`;
+      ${clDim(cx, bx, 34, "18 cm")}${clDim(Math.min(cx, ex), Math.max(cx, ex), 20, "5 cm", CL.eff)}<text x="14" y="262" class="cl-s">Tilt drawn larger to show it</text>`;
     return { svg, read: [`≈ ${Math.round(pull)} kg`, `pulled by the muscles on the other side to balance a ${kg} kg bag on one shoulder`] }; },
-  hip(L, t) { const ang = lerp(0, Math.min(16, L.ang * 2), t), a = -ang * Math.PI / 180, hx = 150, hy = 120, mx = hx + 110, x2 = hx + 190;
-    const P = (dx, dy) => [hx + dx * Math.cos(a) - dy * Math.sin(a), hy + dx * Math.sin(a) + dy * Math.cos(a)], [ax, ay] = P(-48, 0), [bx, by] = P(190, 0), [mxx, myy] = P(110, 0), [tx, ty] = P(-42, -8);
+  hip(L, t) { const ang = lerp(0, Math.min(16, L.ang * 2), t), a = -ang * Math.PI / 180, hx = 205, hy = 120, mx = hx + 100, x2 = hx + 170;
+    const P = (dx, dy) => [hx + dx * Math.cos(a) - dy * Math.sin(a), hy + dx * Math.sin(a) + dy * Math.cos(a)], [ax, ay] = P(-48, 0), [bx, by] = P(170, 0), [mxx, myy] = P(100, 0), [tx, ty] = P(-42, -8);
     const svg = `${clGhost(`<line x1="${hx - 48}" y1="${hy}" x2="${x2}" y2="${hy}" stroke="${CL.bone}" stroke-width="12" stroke-linecap="round"/>`)}
       <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${CL.bone}" stroke-width="14" stroke-linecap="round"/><line x1="${hx}" y1="${hy}" x2="${hx - 16}" y2="248" stroke="${CL.bone}" stroke-width="13" stroke-linecap="round" opacity=".9"/>
       <circle cx="${tx}" cy="${ty}" r="11" fill="none" stroke="${CL.gold}" stroke-width="2.5"/><text x="${tx - 16}" y="${ty - 18}" text-anchor="end" class="cl-s" fill="${CL.gold}">Bony bump: a pulley</text>
@@ -168,23 +196,29 @@ const CL_DRAW = {
       ${clArrow(mxx, myy, mxx, myy + 92, CL.load, 5, "Body weight", mxx + 8, myy + 104, "start")}${clPivot(hx, hy, "")}${clDim(hx - 48, hx, 34, "1 part", CL.eff)}${clDim(hx, mx, 34, "2 parts")}
       ${ang > .5 ? `<text x="${bx}" y="${by + 26}" text-anchor="end" class="cl-s" fill="${CL.load}">dips ${L.ang.toFixed(1)}°</text>` : ""}`;
     return { svg, read: [t < .5 ? "2×" : `${L.ang.toFixed(1)}°`, t < .5 ? "your body weight: what these muscles balance at every step" : "dip on the other side when these muscles tire"] }; },
-  tilt(L, t) { const ang = lerp(9, L.ang, t), a = ang * Math.PI / 180, cx = 200, cy = 150;
-    const rot = (x, y) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
-    const [p1x, p1y] = rot(150, 120), [p2x, p2y] = rot(256, 128), [p3x, p3y] = rot(240, 186), [p4x, p4y] = rot(160, 184), [wx, wy] = rot(244, 136), curve = 30 + (ang - 9) * 2.6;
-    const svg = `<path d="M${p1x},${p1y} L${p2x},${p2y} L${p3x},${p3y} L${p4x},${p4y} Z" fill="${CL.bone}" opacity=".85"/><path d="M${p1x + 8},${p1y - 4} C${p1x - 10},${p1y - 50} ${p1x + curve},${p1y - 90} ${p1x + 6},${40}" stroke="${CL.bone}" stroke-width="13" fill="none" stroke-linecap="round"/>
-      <circle cx="${wx}" cy="${wy}" r="12" fill="none" stroke="${CL.gold}" stroke-width="2.5"/><text x="${wx + 18}" y="${wy - 10}" class="cl-s" fill="${CL.gold}">Front of the pelvis: the pulley</text>
-      <path d="M${p1x + 18},${p1y - 40} Q${wx - 30},${wy - 40} ${wx},${wy - 12} Q${wx + 16},${wy + 30} ${wx - 6},${238}" stroke="${CL.eff}" stroke-width="4" fill="none"/><text x="${wx + 6}" y="232" class="cl-s" fill="${CL.eff}">Hip flexor (psoas)</text>
-      ${clArrow(p1x + 26, p1y - 30, wx - 22, wy - 30, CL.eff, 3)}<line x1="${cx - 70}" y1="${cy + 70}" x2="${cx + 90}" y2="${cy + 70}" stroke="${CL.mute}" stroke-dasharray="4 6"/>
-      <text x="${p4x - 6}" y="${p4y + 30}" class="cl-s" text-anchor="end">pelvis ${Math.round(ang)}°</text>`;
+  tilt(L, t) { const ang = lerp(10, L.ang, t), a = (ang - 10) * Math.PI / 180, hj = { x: 214, y: 182 };
+    const R = (x, y) => { const dx = x - hj.x, dy = y - hj.y; return [hj.x + dx * Math.cos(a) - dy * Math.sin(a), hj.y + dx * Math.sin(a) + dy * Math.cos(a)]; }, f = v => v.toFixed(1), pt = (x, y) => R(x, y).map(f).join(",");
+    const asis = R(282, 118), psis = R(150, 104), pul = R(274, 156), sac = R(166, 98);
+    const pelvis = `<path d="M${pt(150, 104)} C${pt(176, 76)} ${pt(250, 78)} ${pt(282, 118)} L${pt(276, 158)} C${pt(268, 176)} ${pt(258, 196)} ${pt(250, 214)} L${pt(214, 226)} C${pt(196, 212)} ${pt(176, 196)} ${pt(170, 170)} C${pt(160, 150)} ${pt(150, 130)} ${pt(150, 104)}Z" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".35"/>
+      <circle cx="${f(hj.x)}" cy="${f(hj.y)}" r="15" fill="#2a261d" stroke="${CL.bone}" stroke-width="2"/>`;
+    const curve = 10 + (ang - 10) * 2.4, vs = [...Array(5)].map((_, i) => { const u = (i + .6) / 5.4, x = sac[0] + 4 - Math.sin(u * Math.PI) * curve * .9 + u * 6, y = sac[1] - 8 - u * 92; return [x, y]; });
+    const spine = vs.map(([x, y], i) => `<rect x="${f(x - 17)}" y="${f(y - 8)}" width="34" height="15" rx="5" fill="${CL.bone}" transform="rotate(${f(-(ang - 10) * (1 - i / 5) * .8)} ${f(x)} ${f(y)})"/>`).join("");
+    const [l1x, l1y] = vs[3], lt = [226, 236];
+    const psoas = `<path d="M${f(l1x + 16)},${f(l1y + 4)} C${f(l1x + 60)},${f(l1y + 30)} ${f(pul[0] - 8)},${f(pul[1] - 40)} ${f(pul[0] + 6)},${f(pul[1])} C${f(pul[0] + 10)},${f(pul[1] + 30)} ${lt[0] + 24},${lt[1] - 14} ${lt[0]},${lt[1]}" stroke="${CL.eff}" stroke-width="${f(5 + (ang - 10) * .3)}" fill="none" stroke-linecap="round" opacity=".95"/>`;
+    const svg = `<line x1="${hj.x}" y1="${hj.y}" x2="232" y2="266" stroke="${CL.bone}" stroke-width="16" stroke-linecap="round" opacity=".85"/>${pelvis}${spine}${psoas}
+      <circle cx="${f(pul[0] + 6)}" cy="${f(pul[1])}" r="13" fill="none" stroke="${CL.gold}" stroke-width="3"/><text x="${f(pul[0] + 24)}" y="${f(pul[1] + 4)}" class="cl-t" fill="${CL.gold}">Pulley: front of the pelvis</text>
+      ${clArrow(l1x + 40, l1y + 18, pul[0] - 14, pul[1] - 34, CL.eff, 3)}<text x="${f(l1x + 40)}" y="${f(l1y - 6)}" class="cl-t" fill="${CL.eff}">Hip flexor (psoas) pulls</text>
+      <line x1="${f(psis[0] - 20)}" y1="${f(psis[1])}" x2="${f(asis[0] + 40)}" y2="${f(psis[1])}" stroke="${CL.mute}" stroke-dasharray="4 6"/><line x1="${f(psis[0])}" y1="${f(psis[1])}" x2="${f(asis[0])}" y2="${f(asis[1])}" stroke="${CL.load}" stroke-width="2.5"/>
+      <text x="${f(asis[0] + 10)}" y="${f(asis[1] + 26)}" class="cl-t" fill="${CL.load}">tilt ${Math.round(ang)}°</text><text x="${f(vs[1][0] - 26)}" y="${f(vs[1][1] + 4)}" text-anchor="end" class="cl-s">Low back</text><text x="388" y="262" text-anchor="end" class="cl-s">Front →</text>`;
     return { svg, read: [`${Math.round(ang)}°`, t < .5 ? "a typical forward tilt of the pelvis" : "your pelvic tilt: the rope over the pulley pulls the low back into a deeper curve"] }; },
-  knee(L, t) { const ang = lerp(1, L.ang, t) * (L.out ? -1 : 1), a = ang * Math.PI / 180, hx = 200, hy = 40, ay = 240, ky = 140, kx = 200 - 100 * Math.tan(a) * 1.6;
+  knee(L, t) { const ang = lerp(1, L.ang, t) * (L.out ? -1 : 1), a = ang * Math.PI / 180, hx = 200, hy = 40, ay = 240, ky = 140, kx = 200 - 100 * Math.tan(a) * 3.2;
     const off = Math.abs(kx - 200), cm = 45 * Math.sin(Math.abs(L.ang) * Math.PI / 180) * t;
     const svg = `${clGhost(`<line x1="${hx}" y1="${hy}" x2="200" y2="${ay}" stroke="${CL.bone}" stroke-width="12"/>`)}<path d="M${hx},${hy} L${kx},${ky} L200,${ay}" stroke="${CL.bone}" stroke-width="14" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${kx}" cy="${ky}" r="13" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".35"/><line x1="200" y1="${ay + 10}" x2="${hx}" y2="${hy - 8}" stroke="${CL.load}" stroke-width="3" stroke-dasharray="7 6"/>
-      ${clArrow(206, ay + 14, 206, ay - 30, CL.load, 3, "Body-weight line", 214, ay - 8, "start")}${off > 3 ? clDim(Math.min(kx, 200), Math.max(kx, 200), ky + 34, `${cm.toFixed(1)} cm`) : ""}
-      <rect x="170" y="${ay}" width="60" height="10" rx="5" fill="${CL.mute}"/><text x="${hx}" y="${hy - 14}" text-anchor="middle" class="cl-s">Hip</text><text x="${kx + (L.out ? 22 : -22)}" y="${ky + 4}" text-anchor="${L.out ? "start" : "end"}" class="cl-s">Knee</text>`;
+      ${clArrow(206, ay + 14, 206, ay - 30, CL.load, 3, "Body-weight line", 214, ay - 8, "start")}${off > 3 ? `<line x1="${kx}" y1="${ky}" x2="200" y2="${ky}" stroke="${CL.gold}" stroke-width="2"/><circle cx="200" cy="${ky}" r="3" fill="${CL.gold}"/><text x="${L.out ? 188 : 212}" y="${ky + 5}" text-anchor="${L.out ? "end" : "start"}" class="cl-t" fill="${CL.gold}">${cm.toFixed(1)} cm lever</text>` : ""}<text x="14" y="262" class="cl-s">Angle drawn larger to show it</text>
+      <rect x="170" y="${ay}" width="60" height="10" rx="5" fill="${CL.mute}"/><text x="${hx}" y="${hy - 14}" text-anchor="middle" class="cl-s">Hip</text><text x="${kx + (L.out ? 22 : -22)}" y="${ky + 22}" text-anchor="${L.out ? "start" : "end"}" class="cl-s">Knee</text>`;
     return { svg, read: [`${cm.toFixed(1)} cm`, `between your knee and the body-weight line: that gap is the lever bending the knee ${L.out ? "outward" : "inward"}`] }; },
-  lock(L, t) { const ang = lerp(0, L.ang, t), a = ang * Math.PI / 180, ky = 140, kx = 200 - 100 * Math.tan(a) * 1.4, cm = 45 * Math.sin(L.ang * Math.PI / 180) * t;
+  lock(L, t) { const ang = lerp(0, L.ang, t), a = ang * Math.PI / 180, ky = 140, kx = 200 - 100 * Math.tan(a) * 3, cm = 45 * Math.sin(L.ang * Math.PI / 180) * t;
     const svg = `${clGhost(`<line x1="200" y1="40" x2="200" y2="240" stroke="${CL.bone}" stroke-width="12"/>`)}<path d="M200,40 L${kx},${ky} L200,240" stroke="${CL.bone}" stroke-width="14" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${kx}" cy="${ky}" r="13" fill="url(#clHead)" stroke="${CL.ink}" stroke-opacity=".35"/><line x1="220" y1="250" x2="214" y2="30" stroke="${CL.load}" stroke-width="3" stroke-dasharray="7 6"/>
       ${clArrow(226, 250, 222, 200, CL.load, 3, "Body-weight line", 232, 214, "start")}<text x="${kx - 22}" y="${ky + 4}" text-anchor="end" class="cl-s">Knee pushed back</text><text x="240" y="40" class="cl-s">Front</text>
@@ -302,7 +336,7 @@ async function c3Start(host, probs) {
     renderer.render(scene, cam);
     const spots = [];
     [...lab.children].forEach((el2, i) => { v3.copy(hot[i].c).project(cam); if (v3.z > 1 || (C3.sel >= 0 && C3.sel !== i)) { el2.style.opacity = C3.sel >= 0 && C3.sel !== i ? "0" : "0"; return; } el2.style.opacity = "1"; spots.push({ el: el2, x: (v3.x * .5 + .5) * W, y: (-v3.y * .5 + .5) * H }); });
-    spots.sort((a, b) => a.y - b.y); spots.forEach((q, i) => { for (let j = 0; j < i; j++) { const r = spots[j]; if (Math.abs(q.y - r.y) < 34 && Math.abs(q.x - r.x) < 150) q.y = r.y + 34; } const right = q.x < W / 2; q.el.classList.toggle("lft", !right); q.el.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`; });
+    spots.sort((a, b) => a.y - b.y); spots.forEach((q, i) => { for (let j = 0; j < i; j++) { const r = spots[j]; if (Math.abs(q.y - r.y) < 34 && Math.abs(q.x - r.x) < 150) q.y = r.y + 34; } const right = q.x < W / 2; q.el.classList.toggle("lft", !right); q.el.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px) translate(${right ? "18px" : "calc(-100% - 18px)"}, -50%)`; });
   };
   C3.raf = requestAnimationFrame(frame);
 }
@@ -340,17 +374,24 @@ function ccSlides(p, d) {
           ${pr.lever.kind === "bag" ? `<label class="lvs clbag"><span>Bag 2 kg</span><input type="range" min="2" max="10" step="1" value="5" aria-label="Bag weight in kilograms"><span>10 kg</span></label>` : ""}
           ${pr.lever.kind === "foot" ? `<div class="segc" role="group" aria-label="Toe"><button data-act="clToe" data-v="0" aria-pressed="true">Standing</button><button data-act="clToe" data-v="1" aria-pressed="false">Lift the big toe</button></div>` : ""}
           <dl class="lvkey"><div><dt class="k-f">Pivot</dt></div><div><dt class="k-e">Muscle effort</dt></div><div><dt class="k-l">Load</dt></div></dl></section>
-        <section class="ccwhy"><h3>Why it happens</h3><ol class="ccflow">${pr.why.map((w, j) => `<li style="--i:${j}"><span>${j + 1}</span>${esc(w)}</li>`).join("")}</ol>
+        <section class="ccwhy"><p class="ccfact"><b>Did you know?</b>${esc(ccEdu(pr).fact)}</p><h3>Why it happens</h3><ol class="ccflow">${pr.why.map((w, j) => `<li style="--i:${j}"><span>${j + 1}</span>${esc(w)}</li>`).join("")}</ol>
           <h3>How to prevent it</h3><div class="ccprev">${pr.prevent.map(([ic, t], j) => `<div style="--i:${j}">${icon(CC_IC[ic] || CC_IC.clock)}<span>${esc(t)}</span></div>`).join("")}</div>
           <p class="ccmove"><b>One simple move</b>${esc(pr.move)}</p></section></div></div>`,
-      say: `${pr.title}: ${pr.val} ${pr.valSub}. ${pr.norm}. Why it happens: ${pr.why.join(". ")}. To prevent it: ${pr.prevent.map(x => x[1]).join(". ")}.` }); });
-  const habits = [...new Map(probs.map(x => [x.prevent[0][1], x.prevent[0]])).values()].slice(0, 4);
-  S.push({ id: "chabits", html: `${head("To take home", probs.length ? "Your daily habits" : "Keep doing what you're doing")}
-    ${habits.length ? `<div class="cchab">${habits.map(([ic, t], i) => `<div style="--i:${i}">${icon(CC_IC[ic] || CC_IC.clock)}<b>${esc(t)}</b></div>`).join("")}</div>` : ""}
-    ${d.ok.length ? `<div class="ccokrow">${icon("M5 12l4 4 10-10")}<span>Looking good: ${esc(d.ok.join(", "))}</span></div>` : ""}
-    <p class="ctake">${icon(TAKE_IC)}<span>Small habits, every day, change how your body carries load. Your physio can check again at your next visit.</span></p>
-    <div class="cnext"><button class="primary" data-act="pdfPatient" data-id="${p.id}">PDF report</button><button data-act="explain" data-pid="${p.id}">Send a summary</button><button class="ghost" data-act="cExit">Close</button></div>`,
-    say: habits.length ? `Your daily habits: ${habits.map(h => h[1]).join(". ")}. Small habits every day change how your body carries load.` : "Everything we measured looks good. Keep moving the way you do." });
+      say: `${pr.title}: ${pr.val} ${pr.valSub}. ${pr.norm}. Did you know? ${ccEdu(pr).fact} Why it happens: ${pr.why.join(". ")}. To prevent it: ${pr.prevent.map(x => x[1]).join(". ")}.` }); });
+  const myths = [...new Map(probs.map(x => { const m = ccEdu(x).myth; return [m[0], m]; })).values(), ...CC_MYTH_ANY].slice(0, 3);
+  S.push({ id: "cmyth", html: `${head("Myth or fact?", "What people often believe")}<p class="cmuted">Tap each card to see the truth.</p>
+    <div class="ccmyths">${myths.map(([m, f], i) => `<button class="ccmyth" style="--i:${i}" data-act="ccMyth" aria-pressed="false"><span class="ccm-f"><em>Myth</em><b>${esc(m)}</b><small>Tap to see the fact</small></span><span class="ccm-b"><em>Fact</em><b>${esc(f)}</b></span></button>`).join("")}</div>`,
+    say: myths.map(([m, f]) => `Myth: ${m}. Fact: ${f}`).join(" ") });
+  const rules = probs.length ? [...new Map(probs.map(x => [ccEdu(x).rule[0], ccEdu(x).rule])).values()].slice(0, 3) : [["Keep moving", "Walk, play and stretch every day"], ["Change position often", "Every 30 minutes"], ["Carry loads evenly", "Both hands, both straps"]];
+  S.push({ id: "chome", html: `${head("Take home", probs.length ? `${rules.length} things to remember` : "Keep doing what you're doing")}
+    <ol class="ccrules">${rules.map(([r, sub], i) => `<li style="--i:${i}"><span>${i + 1}</span><b>${esc(r)}</b><small>${esc(sub)}</small></li>`).join("")}</ol>
+    ${d.ok.length ? `<div class="ccokrow">${icon("M5 12l4 4 10-10")}<span>Looking good today: ${esc(d.ok.join(", "))}</span></div>` : ""}
+    <p class="ctake">${icon(TAKE_IC)}<span>Small habits, every day, change how your body carries load.</span></p>`,
+    say: `Three things to remember: ${rules.map(r => r[0]).join(". ")}. Small habits every day change how your body carries load.` });
+  S.push({ id: "cdoc", html: `${head("Look after yourself", "When to see a doctor")}<p class="cmuted">Posture and walking problems are usually not serious. See a doctor soon if you notice any of these:</p>
+    <ul class="ccdoc">${CC_DOC.map((x, i) => `<li style="--i:${i}" class="${i === CC_DOC.length - 1 ? "urg" : ""}">${icon("M12 8v5M12 16.5v.5M10.3 3.6 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z")}<span>${esc(x)}</span></li>`).join("")}</ul>
+    <div class="cnext"><button class="primary" data-act="pdfPatient" data-id="${p.id}">PDF report</button><button class="ghost" data-act="cExit">Close</button></div>`,
+    say: `See a doctor soon if you notice: ${CC_DOC.join(". ")}.` });
   return S;
 }
 // Called from the consultation room when each slide is shown.
@@ -360,6 +401,8 @@ function ccShow(slide, host) {
     const r = host.querySelector(".clbag input"); if (r && !r.dataset.on) { r.dataset.on = 1; r.addEventListener("input", e => { st.o.bag = +e.target.value; st.redraw(); }); } }
 }
 const CC_ACT = {
+  ccMyth: (d, b) => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); hz("tap"); },
+  cFull: () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else el.requestFullscreen?.().then(() => CS.fs = true).catch(() => toast("This browser can't go full screen. Use the projector's own full-screen key.")); },
   c3Pick: d => c3Pick(+d.i),
   clMode: (d, b) => { const host = b.closest(".cslide"), st = CLV.get(host); if (!st) return; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); st.go(+d.v); hz("tap"); },
   clToe: (d, b) => { const host = b.closest(".cslide"), st = CLV.get(host); if (!st) return; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); st.o.toe = d.v === "1"; st.go(st.to); hz("tap"); },

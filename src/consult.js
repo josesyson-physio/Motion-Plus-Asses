@@ -188,6 +188,7 @@ function painGauge() {
     <g class="pgneedle"><line x1="${cx}" y1="${cy}" x2="${cx - 78}" y2="${cy}"/><circle cx="${cx}" cy="${cy}" r="9"/></g><text x="${cx}" y="${cy - 26}" class="pgv">3</text></svg>`;
 }
 function consultSlides(p) {
+  if (ccIs(p) && CC.cache[p.id]) return ccSlides(p, CC.cache[p.id]);
   const key = CS.joint || jointFor(p), J = JOINTS[key], side = J.side ? sideOf(p) : "", plan = rehabOf(p, key), as = explainData(p.id);
   const items = as.map(a => { const t = getTpl(a), r = runScore(t, a.values, p), c = compare(t, a, p), lr = lrPct(t, a);
     let frac = r.max && r.val != null ? (t.hb === false ? 1 - r.val / r.max : r.val / r.max) : null, band = r.band?.[1] || "neutral";
@@ -260,15 +261,22 @@ function consultSlides(p) {
   return S;
 }
 function consultLeave() {
+  c3Stop(); CLV.forEach(st => cancelAnimationFrame(st.raf)); CLV.clear(); document.body.classList.remove("camproom");
   anatStop(); nvStop(); if (GT) { cancelAnimationFrame(GT.raf); GT = null; } window.speechSynthesis?.cancel(); if (LV) { cancelAnimationFrame(LV.raf); LV = null; } document.body.classList.remove("consult");
   if (CS.fs && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); CS.fs = false;
 }
 VIEWS.consult = pid => {
   const p = P(pid); if (!p) return go("today");
+  const camp = ccIs(p);
+  if (camp && CC.cache[p.id]?.key !== ccKey(p)) { document.body.classList.add("consult", "camproom"); chrome(null, "");
+    $("#app").innerHTML = `<div class="cdeck ccload"><div class="ccspin" aria-hidden="true"></div><p>Preparing the consultation room…</p></div>`;
+    if (!CC.busy[pid]) { CC.busy[pid] = 1; ccLoad(p).catch(e => { console.error(e); CC.cache[pid] = { key: ccKey(p), M: {}, E: {}, D: {}, probs: [], ok: [] }; }).finally(() => { CC.busy[pid] = 0; if (view.name === "consult" && CS.pid === pid) render(); }); }
+    CS.pid = pid; return; }
+  document.body.classList.toggle("camproom", camp);
   CS.pid = pid; const key = CS.joint || jointFor(p), slides = consultSlides(p); CS.i = Math.min(CS.i, slides.length - 1);
   document.body.classList.add("consult"); chrome(null, "");
   $("#app").innerHTML = `<div class="cdeck">
-    <div class="ctop"><button class="cx" data-act="cExit" aria-label="Close the consultation room">✕</button><span class="grow ctitle">${esc(p.code)} · Consultation room</span>${"speechSynthesis" in window ? `<button class="ghost cvoice" data-act="cVoice" aria-pressed="${!!CS.voice}" aria-label="Read each slide aloud">${icon("M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11")}</button>` : ""}<button class="ghost" data-act="cEdit">Edit plan</button></div>
+    <div class="ctop"><button class="cx" data-act="cExit" aria-label="Close the consultation room">✕</button><span class="grow ctitle">${esc(p.code)} · ${camp ? esc(campOf(p)?.name || "Camp") + " · " : ""}Consultation room</span>${"speechSynthesis" in window ? `<button class="ghost cvoice" data-act="cVoice" aria-pressed="${!!CS.voice}" aria-label="Read each slide aloud">${icon("M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11")}</button>` : ""}${camp ? `<button class="ghost" data-act="cFull" aria-label="Full screen for the projector">${icon("M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5")}</button>` : `<button class="ghost" data-act="cEdit">Edit plan</button>`}</div>
     <div class="ctrack" id="ctrack" tabindex="0" aria-roledescription="slides">${slides.map((s, i) => `<section class="cslide s-${s.id}" aria-label="Slide ${i + 1} of ${slides.length}" data-id="${s.id}"><div class="cin">${s.html}</div></section>`).join("")}</div>
     <div class="cfoot"><button class="cnav" data-act="cNav" data-v="-1" aria-label="Previous slide">‹</button><div class="cdots">${slides.map((s, i) => `<button data-act="cDot" data-i="${i}" aria-label="Slide ${i + 1}"></button>`).join("")}</div><button class="cnav" data-act="cNav" data-v="1" aria-label="Next slide">›</button></div>
   </div>`;
@@ -276,6 +284,7 @@ VIEWS.consult = pid => {
   const sync = () => { const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); if (i === CS.shown) return; CS.shown = i; CS.i = i;
     tr.querySelectorAll(".cslide").forEach((s, j) => s.classList.toggle("on", j === i)); $$(".cdots button").forEach((b, j) => b.setAttribute("aria-current", j === i ? "step" : "false"));
     const id = slides[i].id; CS.say = slides[i].say; if (CS.voice) consultSpeak(CS.say);
+    if (camp) return ccShow(slides[i], tr.children[i]);
     if (id === "anat") { if (!AN || AN.host !== anat || AN.key !== key) anatStart(anat, key, { side, name: J.name, problem: [...new Set((plan.mech || []).flatMap(m => ANAT[key]?.problem[m] || []))], story: !CS.voice }); else { AN.visible = true; if (!AN.toured && !AN.story && !CS.voice) anatStory(); } } else if (AN) { AN.visible = false; anatStory(false); }
     const nvs = slides[i].nv, host = tr.children[i].querySelector(".nv");
     if (nvs) { if (!NV || NV.host !== host) nvStart(host, { ...nvs, N: nvs.mode === "cardio" ? C : N, hot: [], story: nvs.story && !CS.voice }); else { NV.visible = true; if (nvs.story && !NV.toured && !NV.story && !CS.voice) nvStory(); } } else if (NV) { NV.visible = false; nvStory(false); }
