@@ -270,7 +270,7 @@ VIEWS.consult = pid => {
   const camp = ccIs(p);
   if (camp && CC.cache[p.id]?.key !== ccKey(p)) { document.body.classList.add("consult", "camproom"); chrome(null, "");
     $("#app").innerHTML = `<div class="cdeck ccload"><div class="ccspin" aria-hidden="true"></div><p>Preparing the consultation room…</p></div>`;
-    if (!CC.busy[pid]) { CC.busy[pid] = 1; ccLoad(p).catch(e => { console.error(e); CC.cache[pid] = { key: ccKey(p), M: {}, E: {}, D: {}, probs: [], ok: [] }; }).finally(() => { CC.busy[pid] = 0; if (view.name === "consult" && CS.pid === pid) render(); }); }
+    if (!CC.busy[pid]) { CC.busy[pid] = 1; ccLoad(p).catch(e => { console.error(e); CC.cache[pid] = { key: ccKey(p), M: {}, E: {}, D: {}, probs: [], ok: [], tf: [] }; }).finally(() => { CC.busy[pid] = 0; if (view.name === "consult" && CS.pid === pid) render(); }); }
     CS.pid = pid; return; }
   document.body.classList.toggle("camproom", camp);
   CS.pid = pid; const key = CS.joint || jointFor(p), slides = consultSlides(p); CS.i = Math.min(CS.i, slides.length - 1);

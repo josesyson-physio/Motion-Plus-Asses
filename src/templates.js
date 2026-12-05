@@ -32,6 +32,22 @@ function bandOf(x, list) { for (const b of list) if (x <= b[0]) return [b[1], b[
 const mmtNum = g => parseFloat(g) + (/\+$/.test(g) ? 0.3 : /-$/.test(g) ? -0.3 : 0);
 const lr = (v, id) => v[id] || {};
 
+// Flags from the camp special tests, shared by the score, the report and the camp consultation room.
+function campTestFlags(v, p) { const flags = [], age = +p?.age || 0, kid = age && age < 18, sides = x => ["L", "R"].filter(s => has(x?.[s])); let done = 0;
+  const add = (o) => flags.push(o), side = s => s === "L" ? "left" : "right";
+  if (has(v.adam)) { done++; const a = +v.adam; if (a >= 5) add({ id: "adam", sev: a >= 7 ? 2 : 1, name: "Adam's forward bend", val: `${a}°`, note: a >= 7 ? "7° or more: specialist spine check advised." : "5 to 7°: keep an eye on it during growth spurts." }); }
+  if (has(v.dnf)) { done++; const d = +v.dnf; if (d < 20) add({ id: "dnf", sev: d < 10 ? 2 : 1, name: "Deep neck flexor hold", val: `${d} s`, note: "Under 20 s: the deep front neck muscles tire early." }); }
+  for (const [id, name, bad, note] of [["trend", "Trendelenburg test", "Positive", "the pelvis drops on standing on one leg: weak side hip muscles."], ["thomas", "Thomas test", "Positive", "the hip flexor is short."], ["slsq", "Single-leg squat", "Knee falls in", "the knee drifts inward under load."], ["apley", "Back scratch reach", "Limited", "shoulder reach is limited."]]) {
+    const x = v[id] || {}, ss = sides(x); if (ss.length) done++; const hit = ss.filter(s => x[s] === bad); if (hit.length) add({ id, sev: 1, side: hit.length === 1 ? side(hit[0]) : "both", name, val: `${bad}, ${hit.length === 2 ? "both sides" : side(hit[0])}`, note: note[0].toUpperCase() + note.slice(1) }); }
+  { const x = v.slr || {}, ss = sides(x); if (ss.length) done++; const lo = ss.filter(s => +x[s] < 70); if (lo.length) add({ id: "slr", sev: lo.some(s => +x[s] < 50) ? 2 : 1, side: lo.length === 1 ? side(lo[0]) : "both", name: "Straight leg raise", val: lo.map(s => `${side(s)} ${x[s]}°`).join(", "), note: "Under 70°: tight hamstrings, or a nerve that is sensitive to stretch." }); }
+  { const x = v.ktw || {}, ss = sides(x); if (ss.length) done++; const lo = ss.filter(s => +x[s] < 9); if (lo.length) add({ id: "ktw", sev: 1, side: lo.length === 1 ? side(lo[0]) : "both", name: "Knee-to-wall", val: lo.map(s => `${side(s)} ${x[s]} cm`).join(", "), note: "Under 9 cm: a stiff ankle, which pushes the knee and foot to make up for it." }); }
+  { const x = v.stance || {}, ss = sides(x); if (ss.length) done++; const cut = age >= 60 ? 10 : 20, lo = ss.filter(s => +x[s] < cut); if (lo.length) add({ id: "stance", sev: lo.some(s => +x[s] < 5) ? 2 : 1, name: "Single-leg stance", val: lo.map(s => `${side(s)} ${x[s]} s`).join(", "), note: `Under ${cut} s: balance to work on.` }); }
+  if (has(v.chair30)) { done++; const r = +v.chair30, cut = age >= 60 ? 12 : 15; if (r < cut) add({ id: "chair30", sev: r < cut - 4 ? 2 : 1, name: "30-second chair stand", val: `${r} stands`, note: `Under ${cut}: leg strength below the expected range.` }); }
+  if (has(v.reach)) { done++; const r = +v.reach; if (r < 0) add({ id: "reach", sev: r < -10 ? 2 : 1, name: "Sit and reach", val: `${r} cm`, note: "Can't reach the toes: tight back of the legs and low back." }); }
+  if (has(v.beighton)) { done++; const b = +v.beighton, cut = kid ? 6 : 5; if (b >= cut) add({ id: "beighton", sev: 1, name: "Beighton score", val: `${b} / 9`, note: "Joints are more flexible than usual: strength matters more than stretching." }); }
+  return { done, flags };
+}
+
 // Tool records (Posture and Gait Analysis) carry the score the tool calculated; bands match the tool's own colours.
 function toolScore(v, what) {
   if (!has(v.score)) return { val: null, txt: "Not scored", band: ["Not scored", "neutral"] };
@@ -141,6 +157,17 @@ const TPL = [
     fields: [lrn("Eyes open", "s", { id: "eo" }), lrn("Eyes closed", "s", { id: "ec" })],
     score(v) { const e = lr(v, "eo"); if (!has(e.L) && !has(e.R)) return { val: null, txt: "—" }; const m = Math.min(...[e.L, e.R].filter(has).map(Number));
       return { val: m, txt: `L ${e.L ?? "–"} s · R ${e.R ?? "–"} s`, band: m < 5 ? ["Increased fall risk", "bad"] : m < 10 ? ["Reduced balance", "warn"] : ["Within expected range", "good"], lines: ["Under 5 s eyes open is linked to injurious falls in older adults."] }; } }),
+
+  /* Quick special tests a physio adds at a screening camp. Each flagged test feeds the camp consultation room. */
+  T({ id: "camptests", name: "Physio Screening Tests", short: "Tests", disc: ["PT"], cat: "Screening", hb: false,
+    desc: "Quick special tests for screening camps. Fill only what you test.",
+    fields: [hd("Spine and neck"), nm("adam", "Adam's forward bend: scoliometer", "°", { step: 0.5 }), nm("dnf", "Deep neck flexor hold (chin tuck)", "s"),
+      hd("Hip and pelvis"), lrs("Trendelenburg test", ["Negative", "Positive"], { id: "trend" }), lrs("Thomas test (hip flexor length)", ["Negative", "Positive"], { id: "thomas" }), lrn("Straight leg raise", "°", { id: "slr" }),
+      hd("Knee and ankle"), lrs("Single-leg squat: knee control", ["Good", "Knee falls in"], { id: "slsq" }), lrn("Knee-to-wall (ankle bend)", "cm", { id: "ktw", step: 0.5 }),
+      hd("Balance, strength and flexibility"), lrn("Single-leg stance, eyes open", "s", { id: "stance" }), nm("chair30", "30-second chair stand", "reps"), nm("reach", "Sit and reach (past toes +, short of toes −)", "cm"),
+      lrs("Back scratch reach (shoulder)", ["Normal", "Limited"], { id: "apley" }), nm("beighton", "Beighton hypermobility score", "/ 9"), ar("notes", "Physio notes")],
+    score(v, p) { const out = campTestFlags(v, p); if (!out.done) return { val: null, txt: "—" };
+      const n = out.flags.length; return { val: n, txt: n ? `${n} of ${out.done} tests flagged` : `${out.done} tests, all clear`, band: n === 0 ? ["All clear", "good"] : out.flags.some(f => f.sev === 2) ? ["Needs attention", "bad"] : ["Some areas to work on", "warn"], lines: out.flags.map(f => `${f.name}: ${f.val}. ${f.note}`) }; } }),
 
   /* ---------- Physiotherapy: musculoskeletal ---------- */
   T({ id: "rom", name: "Range of Motion (Goniometry)", short: "ROM", disc: ["PT", "OT"], cat: "Musculoskeletal", hb: true,

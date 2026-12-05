@@ -1301,6 +1301,19 @@ body.consult .app{max-width:none;padding:0;animation:none!important;transform:no
 @media (orientation:landscape) and (max-height:520px){.ctop{padding-top:6px}.cfoot{padding-bottom:6px}.cnav{width:40px;height:40px}}
 
 
+
+/* Laptop hub: one code for every phone, camera reads the phones' codes back */
+.hubgrid{display:grid;gap:18px;padding:0 16px}
+@media (min-width:900px){.hubgrid{grid-template-columns:1.1fr 1fr;align-items:start;max-width:1300px;margin:0 auto}}
+.hubqr,.hubcam{display:grid;gap:10px;align-content:start}
+.qrbox.big{max-width:min(560px,70vh)}
+.hubnext{text-align:center;color:var(--muted);margin:0}.hubnext b{color:var(--accent);font-family:var(--mono)}
+.hubcam .qrcam{max-width:420px;margin:0 auto;width:100%}
+.hubphones{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hubphones div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.hubphones b{font-family:var(--mono)}.hubphones small{grid-column:2;color:var(--muted)}
+.desk .wide+.wide{margin-top:8px}
+.app:has(.hubgrid){max-width:1300px}
 /* ---------- Camp consultation room: bright ivory stage, black-glass instrument panels, sized for a projector ---------- */
 html:has(body.camproom){background:#f5efe2}
 body.consult.camproom{--bg:#f5efe2;--surface:#fffdf7;--raised:#ffffff;--sunk:#ece4d2;--line:#e0d5bd;--ink:#141414;--muted:#6a6356;--gold:#b98a00;background:#f5efe2;color:var(--ink)}
@@ -1451,6 +1464,14 @@ body.consult.camproom{--bg:#f5efe2;--surface:#fffdf7;--raised:#ffffff;--sunk:#ec
   .ccmove{padding:8px 12px}
   .ccp{gap:10px}.ccmet{padding:6px 14px}.ccmet b{font-size:clamp(24px,5vh,46px)}.ccmet em{margin-top:2px}.ccphead h2{font-size:clamp(24px,min(3.2vw,6vh),56px)}
   .ccflow li{font-size:clamp(13.5px,min(1.25vw,2.15vh),20px)}.ccfact{font-size:clamp(13px,min(1.1vw,2vh),17px)}}
+
+.cctests{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:8px}
+.cctests div{display:grid;gap:6px;align-content:start;padding:clamp(14px,1.6vw,22px);border-radius:22px;background:linear-gradient(160deg,#151515,#2a2614);color:#f6f1e3;box-shadow:0 16px 36px rgba(60,45,0,.2);border-top:4px solid var(--sc)}
+.cctests em{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;font-style:normal;color:var(--sc)}
+.cctests b{font:800 clamp(18px,min(1.7vw,3vh),28px)/1.15 var(--display)}
+.cctests span{font:700 clamp(15px,min(1.4vw,2.6vh),22px) var(--mono);color:var(--sc)}
+.cctests p{margin:0;color:#d8cfbb;font-size:clamp(13px,min(1.2vw,2.2vh),18px);line-height:1.35}
+@media (prefers-reduced-motion:no-preference){.cslide.on .cctests div{animation:crise .6s cubic-bezier(.2,.7,.2,1) calc(.15s + var(--i,0)*.12s) both}}
 @media print{.camproom .cdeck{position:static}}
 </style>
 

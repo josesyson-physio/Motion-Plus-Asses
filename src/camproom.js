@@ -5,8 +5,11 @@
    tends to happen, and simple habits to prevent it. Exercises are kept to a single move per finding.
    Every explanation is worded as a likely mechanism, never a diagnosis. */
 const CC = { cache: {}, busy: {} };
-const ccIs = p => !!(p && p.camp && db.assessments.some(a => a.pid === p.id && (a.tid === "posture" || a.tid === "gait")));
-const ccKey = p => db.assessments.filter(a => a.pid === p.id && (a.tid === "posture" || a.tid === "gait")).map(a => a.id + (a.date || "")).join("|");
+const CC_TIDS = ["posture", "gait", "camptests"];
+const ccIs = p => !!(p && p.camp && db.assessments.some(a => a.pid === p.id && CC_TIDS.includes(a.tid)));
+const ccKey = p => db.assessments.filter(a => a.pid === p.id && CC_TIDS.includes(a.tid)).map(a => a.id + (a.date || "") + (a.tid === "camptests" ? JSON.stringify(a.values) : "")).join("|");
+// Where each physio test lights up the 3D body.
+const CC_TREG = { adam: ["spine", "Spine"], dnf: ["neck", "Neck"], trend: ["pelvis", "Hip muscles"], thomas: ["low", "Hip flexors"], slr: ["kneeBack", "Hamstrings"], slsq: ["knee", "Knee control"], ktw: ["foot", "Ankles"], stance: ["foot", "Balance"], chair30: ["knee", "Leg strength"], reach: ["kneeBack", "Flexibility"], apley: ["shoulder", "Shoulder reach"] };
 // Measure lines saved with each result, for records whose session can't be read.
 const CC_LINE = [[/forward head angle/i, "fwdHead"], [/forward head distance/i, "headFwdCm"], [/craniovertebral/i, "cva"], [/shoulder level/i, "shoulderLevel"], [/pelvic level/i, "pelvicLevel"],
   [/kyphos/i, "kyphosis"], [/lordos/i, "lordosis"], [/pelvic tilt/i, "pelvicTilt"], [/trunk lateral shift/i, "trunkShift"], [/left knee frontal/i, "kneeFrontL"], [/right knee frontal/i, "kneeFrontR"],
@@ -34,7 +37,11 @@ async function ccLoad(p) {
   for (const [vk, s] of [["latL", "l"], ["latR", "r"]]) { const P = V[vk]?.pts; if (!P) continue; const h = P[s + "Hip"], k = P[s + "Knee"], an = P[s + "Ank"], toe = P[s + "Toe"], heel = P[s + "Heel"]; if (!h || !k || !an || !toe || !heel) continue;
     const fw = Math.sign(toe.x - heel.x) || 1, u = (k.y - h.y) / ((an.y - h.y) || 1), lx = h.x + (an.x - h.x) * u; D["sag" + s.toUpperCase()] = (k.x - lx) * fw < 0 ? "back" : "bent"; }
   if (flip) for (const k of ["shoulder", "pelvis"]) if (D[k]) D[k] = D[k]; // from behind the patient's left is still lSh; nothing to flip
-  const out = { key, post, gait, M, E, D, ps, gs, probs: [], ok: [] }; ccFind(p, out);
+  const tests = as.filter(a => a.tid === "camptests").at(-1), tf = tests ? campTestFlags(tests.values || {}, p).flags : [];
+  if (M.atr == null && tests && has(tests.values?.adam)) M.atr = +tests.values.adam;
+  const out = { key, post, gait, tests, M, E, D, ps, gs, probs: [], ok: [], tf: [] }; ccFind(p, out);
+  out.tf = tf.filter(f => CC_TREG[f.id] && !(f.id === "adam" && out.probs.some(x => x.id === "spine"))).map(f => { const [reg, area] = CC_TREG[f.id], one = f.side === "left" || f.side === "right";
+    return { id: "t_" + f.id, reg: reg === "knee" && one ? "knee" + (f.side === "left" ? "L" : "R") : reg, side: one ? f.side : null, sev: f.sev, area, title: f.name, val: f.val, valSub: "", norm: f.note, est: false, test: f }; });
   return (CC.cache[p.id] = out);
 }
 
@@ -356,11 +363,11 @@ function ccSlides(p, d) {
   const head = (k, h, sub) => `<div class="chead2"><span class="ckick">${esc(k)}</span><h2>${esc(h)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
   S.push({ id: "ccover", html: `<div class="cccover"><div class="ccglow" aria-hidden="true"></div>${RP_MARK("rpmark ccmark")}<span class="ckick">${esc(c?.name || db.settings.clinic || "MotionPlus")}${c?.type ? ` · ${esc(c.type)}` : ""}</span>
     <h1>Your body,<br><em>explained</em></h1><p>A 3D look at how you stand and move today, and what keeps you moving well.</p>
-    <div class="ccstats">${score != null ? `<div><b>${Math.round(score)}</b><small>Posture score</small></div>` : ""}${gscore != null ? `<div><b>${Math.round(gscore)}</b><small>Walking score</small></div>` : ""}<div><b>${probs.length}</b><small>${probs.length === 1 ? "Area to look after" : "Areas to look after"}</small></div></div>
+    <div class="ccstats">${score != null ? `<div><b>${Math.round(score)}</b><small>Posture score</small></div>` : ""}${gscore != null ? `<div><b>${Math.round(gscore)}</b><small>Walking score</small></div>` : ""}<div><b>${probs.length + d.tf.length}</b><small>${probs.length + d.tf.length === 1 ? "Area to look after" : "Areas to look after"}</small></div></div>
     <span class="cswipe">${esc(p.code)} · ${fmt(today())} · Swipe to begin</span></div>`,
     say: `Welcome. This is a 3D look at how you stand and move today${probs.length ? `. We found ${probs.length} area${probs.length > 1 ? "s" : ""} to look after, and we will show you why each one happens and how to prevent it` : ", and everything we measured is in a typical range"}.` });
   S.push({ id: "cscan", html: `<div class="c3"><div class="c3stage"><div class="c3tags"></div><p class="c3msg">Preparing your body scan…</p><div class="c3cap" aria-live="polite"></div></div>
-    <div class="c3chips" role="group" aria-label="Show an area"><button class="fchip" data-act="c3Pick" data-i="-1" aria-pressed="true">Whole body</button>${probs.map((x, i) => `<button class="fchip s${x.sev}" data-act="c3Pick" data-i="${i}" aria-pressed="false"><i></i>${esc(x.area)}</button>`).join("")}</div>
+    <div class="c3chips" role="group" aria-label="Show an area"><button class="fchip" data-act="c3Pick" data-i="-1" aria-pressed="true">Whole body</button>${[...probs, ...d.tf].map((x, i) => `<button class="fchip s${x.sev}" data-act="c3Pick" data-i="${i}" aria-pressed="false"><i></i>${esc(x.area)}</button>`).join("")}</div>
     <div class="c3legend"><span><i class="s2"></i>Needs attention</span><span><i class="s1"></i>Mild</span>${d.ok.length ? `<span class="c3ok"><i class="s0"></i>Looking good: ${esc(d.ok.join(", "))}</span>` : ""}</div>
     <p class="ancredit">${esc(NEURO_CREDIT)}. A reference body, not your own scan.</p></div>`,
     say: probs.length ? `This is your body scan. The glowing areas are where we found something: ${probs.map(x => x.area).join(", ")}. Red needs attention, amber is mild.` : "This is your body scan. Everything we measured is in a typical range." });
@@ -379,6 +386,11 @@ function ccSlides(p, d) {
           <p class="ccmove"><b>One simple move</b>${esc(pr.move)}</p></section></div></div>`,
       say: `${pr.title}: ${pr.val} ${pr.valSub}. ${pr.norm}. Did you know? ${ccEdu(pr).fact} Why it happens: ${pr.why.join(". ")}. To prevent it: ${pr.prevent.map(x => x[1]).join(". ")}.` }); });
   const myths = [...new Map(probs.map(x => { const m = ccEdu(x).myth; return [m[0], m]; })).values(), ...CC_MYTH_ANY].slice(0, 3);
+  if (d.tests) { const all = d.tf, done = campTestFlags(d.tests.values || {}, p).done;
+    S.push({ id: "ctests", html: `${head("Hands-on tests", all.length ? "What the physio tests showed" : "Your physio tests were all clear")}<p class="cmuted">${done} test${done === 1 ? "" : "s"} done today${all.length ? `, ${done - all.length} clear` : ""}.</p>
+      ${all.length ? `<div class="cctests">${all.map((x, i) => `<div class="s${x.sev}" style="--i:${i}"><em>${esc(x.area)}</em><b>${esc(x.title)}</b><span>${esc(x.val)}</span><p>${esc(x.norm)}</p></div>`).join("")}</div>` : ""}
+      ${d.tests.values?.notes ? `<p class="ctake">${icon(TAKE_IC)}<span>${esc(d.tests.values.notes)}</span></p>` : ""}`,
+      say: all.length ? `What the physio tests showed: ${all.map(x => `${x.title}, ${x.val}. ${x.norm}`).join(" ")}` : "Your physio tests were all clear." }); }
   S.push({ id: "cmyth", html: `${head("Myth or fact?", "What people often believe")}<p class="cmuted">Tap each card to see the truth.</p>
     <div class="ccmyths">${myths.map(([m, f], i) => `<button class="ccmyth" style="--i:${i}" data-act="ccMyth" aria-pressed="false"><span class="ccm-f"><em>Myth</em><b>${esc(m)}</b><small>Tap to see the fact</small></span><span class="ccm-b"><em>Fact</em><b>${esc(f)}</b></span></button>`).join("")}</div>`,
     say: myths.map(([m, f]) => `Myth: ${m}. Fact: ${f}`).join(" ") });
@@ -396,7 +408,7 @@ function ccSlides(p, d) {
 }
 // Called from the consultation room when each slide is shown.
 function ccShow(slide, host) {
-  if (slide.id === "cscan") { if (!C3 || C3.host !== host) c3Start(host, CC.cache[CS.pid]?.probs || []); else C3.visible = true; } else if (C3) C3.visible = false;
+  if (slide.id === "cscan") { if (!C3 || C3.host !== host) c3Start(host, [...(CC.cache[CS.pid]?.probs || []), ...(CC.cache[CS.pid]?.tf || [])]); else C3.visible = true; } else if (C3) C3.visible = false;
   if (slide.pr) { let st = CLV.get(host); if (!st || !host.isConnected) st = clMount(host, slide.pr); st.t = 0; st.redraw(); host.querySelectorAll("[data-act=clMode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === "1")); setTimeout(() => st.go(1), reduced() ? 0 : 450);
     const r = host.querySelector(".clbag input"); if (r && !r.dataset.on) { r.dataset.on = 1; r.addEventListener("input", e => { st.o.bag = +e.target.value; st.redraw(); }); } }
 }

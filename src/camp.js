@@ -19,7 +19,7 @@ const campPinIn = id => `<input id="${id}" type="password" inputmode="numeric" a
 const campRender0 = render;
 render = function () {
   const on = campOn(); document.body.classList.toggle("campmode", on);
-  if (view.name !== "campRecv" && view.name !== "campLink") campStopCam(); if (view.name !== "campSend") clearInterval(campTick);
+  if (!["campRecv", "campLink", "campHub", "campJoin"].includes(view.name)) campStopCam(); if (!["campSend", "campLink", "campHub", "campJoin"].includes(view.name)) clearInterval(campTick);
   if (on && view.name !== "lock") {
     if (!campPin && view.name !== "campLock") view = { name: "campLock", args: [] };
     else if (campPin && ["today", "welcome", "settings", "library", "campSetup", "builder", "campLock"].includes(view.name)) view = { name: "camp", args: [] };
@@ -29,7 +29,9 @@ render = function () {
 const campPatient0 = VIEWS.patient;
 VIEWS.patient = id => { campPatient0(id); const p = P(id); if (!campOn() || !p) return; const n = db.assessments.filter(a => a.pid === id).length;
   chrome(null, `<button data-act="campSend" data-id="${id}" ${n ? "" : "disabled"}>Send by QR</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`);
-  const h = $("#app header h1"); if (h) h.insertAdjacentHTML("afterend", `<span class="camptag">Camp</span>`); };
+  const h = $("#app header h1"); if (h) h.insertAdjacentHTML("afterend", `<span class="camptag">Camp</span>`);
+  const done = db.assessments.some(a => a.pid === id && a.tid === "camptests");
+  $("#app .ptools")?.insertAdjacentHTML("beforeend", `<button class="ptool" data-act="startForm" data-tid="camptests" data-pid="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 15h9"/></svg><span><b>Physio tests</b><small>${done ? "Done · tap to add more" : "Special tests for the report"}</small></span></button>`); };
 
 VIEWS.camp = () => {
   const c = curCamp(); if (!c) return go("today"); chrome("today");
@@ -125,7 +127,7 @@ VIEWS.campRecv = () => {
 };
 async function campCamStart() {
   try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    if (view.name !== "campRecv" && view.name !== "campLink") { st.getTracks().forEach(t => t.stop()); return; }
+    if (!["campRecv", "campLink", "campHub", "campJoin"].includes(view.name)) { st.getTracks().forEach(t => t.stop()); return; }
     campCam = st; const v = $("#qrv"); v.srcObject = st; await v.play(); campScanLoop(v); }
   catch (e) { const s = $("#qrstat"); if (s) s.textContent = "The camera isn't available here. Use Take a photo of the code instead."; }
 }
@@ -137,7 +139,7 @@ async function qrRead(src, w, h) {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);
   const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" }); return r ? r.data : null;
 }
-async function campScanLoop(v) { while (campCam && (view.name === "campRecv" || view.name === "campLink")) { if (v.videoWidth) { const t = await qrRead(v, v.videoWidth, v.videoHeight); if (t && await campPart(t)) return; } await new Promise(r => setTimeout(r, 160)); } }
+async function campScanLoop(v) { while (campCam && ["campRecv", "campLink", "campHub", "campJoin"].includes(view.name)) { if (v.videoWidth) { const t = await qrRead(v, v.videoWidth, v.videoHeight); if (t && await campPart(t)) return; } await new Promise(r => setTimeout(r, 160)); } }
 async function campPart(t) {
   const st = $("#qrstat"), say = m => { if (st) st.textContent = m; }, m = /^MPC1\|(\w{1,8})\|(\d{1,3})\|(\d{1,3})\|([A-Za-z0-9+/=]+)$/.exec(t);
   if (!m) { say("That isn't a MotionPlus camp code."); return false; }
@@ -147,8 +149,8 @@ async function campPart(t) {
   const k = Object.keys(campParts.got).length;
   if (k < campParts.n) { say(`Got ${k} of ${campParts.n} codes. Keep pointing at the screen.`); return false; }
   const s = Array.from({ length: campParts.n }, (_, j) => campParts.got[j + 1]).join(""); campParts = { sid: "", got: {} };
-  try { const data = await campOpen(s); campStopCam(); if (data && data.app === "MotionPlus Link") await linkGot(data); else campImport(data); return true; }
-  catch (e) { campBad = sid; say("This code was locked with a different camp PIN. Check both phones use the same camp PIN."); hz("warn"); return false; }
+  try { const data = await campOpen(s); campStopCam(); if (data && data.app === "MotionPlus Link") { if (view.name === "campJoin" && data.hub && data.t === "offer") await joinGot(data); else if (view.name === "campHub" && data.hub && data.t === "answer") await hubGot(data); else if (view.name === "campJoin" || view.name === "campHub") { say(view.name === "campHub" ? "That isn't a phone's join code." : "That isn't the laptop's code. Scan the code on the laptop screen."); campCamStart(); } else await linkGot(data); } else if (view.name === "campJoin" || view.name === "campHub") { say("That's a patient code. Use Receive by QR for patients."); campCamStart(); } else campImport(data); return true; }
+  catch (e) { campBad = sid; const joining = view.name === "campJoin" && !campOn(); say(joining ? "That code didn't open with this PIN." : "This code was locked with a different camp PIN. Check both phones use the same camp PIN."); hz("warn"); if (joining) { campPin = null; campStopCam(); joinSt = { stage: "pin", err: "That PIN didn't open the laptop's code. Check the camp PIN." }; setTimeout(() => view.name === "campJoin" && render(), 1200); } return false; }
 }
 function campImport(data, quiet) {
   if (!data || data.app !== "MotionPlus Camp") throw new Error("not camp");
@@ -183,7 +185,7 @@ function campSettingsHTML() {
   const cs = campList();
   return `<h2 class="sec">Screening camps</h2>
     <p class="note">For camps outside the clinic: a simpler app with only camp patients, posture and gait analysis, reports and the consultation room. Camp patients are kept apart from clinic patients and pass between phones by QR code, with no internet.</p>
-    <button data-act="campNew">Start a new camp</button>
+    <div class="campgo"><button data-act="campNew"><b>Start a new camp</b><small>On the consultation laptop, or a single phone</small></button><button class="primary" data-act="campJoinGo">${CAMP_QR_IC}<b>Join a camp with QR</b><small>Scan the laptop's code. Needs the camp PIN</small></button></div>
     ${cs.length ? `<div>${cs.slice().reverse().map(c => `<button class="hist" data-act="campResume" data-id="${c.id}"><span class="grow"><b>${esc(c.name)}</b><span class="psub">${esc(c.type)} · ${fmt(c.date)} · ${db.patients.filter(p => p.camp === c.id).length} patients</span></span><span class="chip neutral">Open</span></button>`).join("")}</div>` : ""}`;
 }
 const CAMP_ACT = {
@@ -229,20 +231,21 @@ let links = [], linkLog = [], linkSt = null, linkWake = null; const linkSent = n
 const linkOpen = () => links.filter(l => l.dc && l.dc.readyState === "open");
 function linkStatusHTML() {
   const on = linkOpen(), send = on.some(l => l.role === "send"), recv = on.filter(l => l.role === "recv").length;
-  if (!on.length) return `<button class="linkbar" data-act="linkStart"><span class="ldot off"></span><span class="grow"><b>Link phones</b><small>Pair once with the other phone. Results then go across by themselves.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+  if (!on.length) return `<div class="campgo"><button class="primary" data-act="campJoinGo">${CAMP_QR_IC}<b>Join with QR</b><small>Phones: scan the consultation laptop</small></button><button data-act="campHubGo">${CAMP_QR_IC}<b>Connect phones</b><small>Laptop: show the code for phones</small></button></div><button class="linkbar" data-act="linkStart"><span class="ldot off"></span><span class="grow"><b>Link phones</b><small>Pair once with the other phone. Results then go across by themselves.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   const last = linkLog[0], when = last ? new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? "Linked: results go to the explaining phone" : `Linked: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="linkAdd">+ Phone</button>` : ""}</div>`;
+  return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? (on.some(l => l.hub) ? "Connected: results go to the laptop" : "Linked: results go to the explaining phone") : `Connected: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="${on.some(l => l.hub) ? "campHubGo" : "linkAdd"}">+ Phone</button>` : ""}</div>`;
 }
 const linkCfg = { iceServers: [] };
 const iceDone = pc => new Promise(r => { if (pc.iceGatheringState === "complete") return r(); const t = setTimeout(r, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
 function linkWire(l) {
   const dc = l.dc, buf = {};
-  dc.onopen = () => { hz("success"); keepAwake(true); toast(l.role === "send" ? "Phones linked. Results now go across by themselves." : "Phones linked. Results will arrive here."); linkSt = null; if (l.role === "send") linkSync(); go("camp"); };
-  dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast("The link to the other phone was lost. Tap Link phones to pair again."); if (view.name === "camp") render(); };
+  dc.onopen = () => { hz("success"); keepAwake(true); if (l.hub && l.role === "recv") { toast(`${curCamp()?.prefix}-${l.letter} connected.`); if (view.name === "campHub" || view.name === "campDesk") render(); return; }
+    toast(l.role === "send" ? (l.hub ? "Connected to the laptop. Results now go there by themselves." : "Phones linked. Results now go across by themselves.") : "Phones linked. Results will arrive here."); linkSt = null; joinSt = null; if (l.role === "send") linkSync(); go("camp"); };
+  dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast(l.hub && l.role === "recv" ? `${curCamp()?.prefix}-${l.letter} disconnected. It can scan the laptop code again.` : l.hub ? "The link to the laptop was lost. Tap Join with QR to connect again." : "The link to the other phone was lost. Tap Link phones to pair again."); if (["camp", "campHub", "campDesk"].includes(view.name)) render(); };
   dc.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
     if (!m || typeof m.k !== "string" || typeof m.d !== "string" || !(m.n > 0 && m.n < 400) || !(m.i >= 0 && m.i < m.n)) return;
     const b = buf[m.k] || (buf[m.k] = []); b[m.i] = m.d; if (b.filter(x => x != null).length < m.n) return; delete buf[m.k];
-    try { const data = await campOpen(b.join("")); if (data && data.app === "MotionPlus Camp") campImport(data, true); } catch (err) { toast("A result arrived that this camp PIN can't open."); } };
+    try { const data = await campOpen(b.join("")); if (data && data.app === "MotionPlus Camp") { l.got = (l.got || 0) + 1; campImport(data, true); if (view.name === "campHub") render(); } } catch (err) { toast("A result arrived that this camp PIN can't open."); } };
   l.pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(l.pc.connectionState)) { try { dc.close(); } catch (e) {} dc.onclose(); } };
 }
 async function keepAwake(on) { try { if (on && !linkWake && navigator.wakeLock) { linkWake = await navigator.wakeLock.request("screen"); linkWake.addEventListener("release", () => { linkWake = null; }); } if (!on && linkWake) { await linkWake.release(); linkWake = null; } } catch (e) {} }
@@ -328,7 +331,7 @@ VIEWS.campDesk = () => {
   $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Consultation desk</h1></header>
   <div class="stack desk">
     <label class="deskin"><span>Patient code</span><input id="deskq" inputmode="numeric" autocomplete="off" placeholder="e.g. 12" aria-label="Patient code" value="${esc(deskVal)}"></label>
-    <button class="primary wide" data-act="deskOpen">Open report</button>
+    <button class="primary wide" data-act="deskOpen">Open report</button><button class="wide" data-act="campHubGo">Connect phones · ${hubLinks().length} connected</button>
     <p class="err" id="deskerr" aria-live="polite"></p>
     ${recent.length ? `<h2 class="sect">Ready to explain</h2><div class="deskgrid">${recent.map(p => `<button data-act="deskPick" data-pid="${p.id}"><b>${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.dx].filter(Boolean).join(" · ")) || "&nbsp;"}</small></button>`).join("")}</div>` : ""}
     <p class="note">${linked ? "This device is linked, so new patients appear here as soon as they are assessed." : "This device isn't linked yet. On the camp home, tap Link phones once so patients arrive here by themselves."} Typing just the number works: 12 opens ${esc((curCamp()?.prefix || "CAMP") + "-0012")}.</p>
@@ -344,3 +347,89 @@ Object.assign(CAMP_ACT, {
     if (hits.length > 1) { if (er) er.innerHTML = `More than one patient has that number. Tap the right one: ${hits.map(p => `<button class="ghost sm" data-act="deskPick" data-pid="${p.id}">${esc(p.code)}</button>`).join(" ")}`; return; }
     if (er) er.textContent = !String(q || "").trim() ? "Type the patient code first." : linkOpen().length ? `${String(q).trim()} hasn't arrived yet. It appears once the assessing phone saves a result.` : `${String(q).trim()} isn't on this device. Link phones once, or receive the patient by QR.`; hz("warn"); },
 });
+
+/* ---------- Laptop hub ----------
+   The laptop in the consultation room shows one code. Each assessing phone scans it and holds its own code up to
+   the laptop camera; the laptop reads it by itself and shows a fresh code for the next phone. Phones that are not in
+   the camp yet join it from the same code: they only need the camp PIN, and each gets its own code letter (CAMP-A,
+   CAMP-B…) so patient codes never clash. Every result then lands in the laptop's consultation desk. */
+let hub = null;
+const hubLinks = () => linkOpen().filter(l => l.hub);
+const hubLetter = n => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+async function hubNext() {
+  const c = curCamp(); if (!c || !campPin || hubNext.busy) return; hubNext.busy = true;
+  try { await hubMake(c); } finally { hubNext.busy = false; }
+}
+async function hubMake(c) {
+  const n = c.hubN || 0, letter = hubLetter(n), id = Math.random().toString(36).slice(2, 10);
+  c.hubN = n + 1; save();
+  const pc = new RTCPeerConnection(linkCfg), dc = pc.createDataChannel("motionplus", { ordered: true }), l = { role: "recv", pc, dc, hub: true, letter }; linkWire(l); links.push(l);
+  await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
+  const parts = campChunks(await campSeal({ app: "MotionPlus Link", t: "offer", hub: 1, id, prefix: `${c.prefix}-${letter}`, camp: { name: c.name, type: c.type, date: c.date }, sdp: sdpSlim(pc.localDescription.sdp) }));
+  hub = { id, l, letter, parts }; if (view.name === "campHub") render();
+}
+VIEWS.campHub = () => {
+  const c = curCamp(); chrome(null); if (!c) return go("camp");
+  const on = hubLinks();
+  $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Connect phones</h1></header>
+  <div class="hubgrid">
+    <section class="hubqr"><p class="qrstep">1. On each phone: <b>Join with QR</b>, then point it at this code</p><div class="qrbox big" id="qrbox"><div class="empty">Preparing the code…</div></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
+      ${hub ? `<p class="hubnext">Next phone gets code letter <b>${esc(c.prefix)}-${esc(hub.letter)}</b></p>` : ""}</section>
+    <section class="hubcam"><p class="qrstep">2. The phone shows a code back. Hold it up to this camera</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite">Waiting for a phone…</p>
+      <h2 class="sect">Connected phones · ${on.length}</h2>
+      ${on.length ? `<div class="hubphones">${on.map(l => `<div><span class="ldot"></span><b>${esc(c.prefix)}-${esc(l.letter)}</b><small>${l.got ? `${l.got} result${l.got > 1 ? "s" : ""} received` : "Connected"}</small></div>`).join("")}</div>` : `<p class="note">None yet. Every phone must be on the same Wi-Fi or hotspot as this laptop.</p>`}
+      <button class="primary wide" data-act="campDeskGo">Open the consultation desk</button></section>
+  </div>
+  <p class="note">The code is locked with the camp PIN, so only phones that know it can join. Keep this app open on the laptop during the camp.</p>`;
+  if (!hub && !hubNext.busy) { hubNext().catch(() => { const el = $("#qrbox"); if (el) el.innerHTML = `<div class="empty">This browser can't connect phones. Use Chrome or Edge.</div>`; }); }
+  else if (hub) { const parts = hub.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campHub") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
+    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
+  campParts = { sid: "", got: {} }; campBad = ""; campCamStart();
+};
+// Phone side: join the camp (or the laptop) by scanning the laptop's code.
+let joinSt = null;
+VIEWS.campJoin = () => {
+  const st = joinSt || (joinSt = { stage: campOn() && campPin ? "scan" : "pin" }); chrome(null);
+  const head = `<header>${back("tab", 'data-tab="today"')}<h1>Join with QR</h1></header>`;
+  if (st.stage === "pin") { $("#app").innerHTML = `${head}<form class="stack" onsubmit="return false"><p class="note">Ask the team for the camp PIN. It's the PIN set on the consultation laptop.</p>
+      <div class="field"><label class="label" for="jpin">Camp PIN</label>${campPinIn("jpin")}</div><p class="err" role="alert">${esc(st.err || "")}</p>
+      <button class="primary wide" data-act="joinPin">Next: scan the laptop</button></form>`; setTimeout(() => $("#jpin")?.focus(), 50); return; }
+  if (st.stage === "wait") { $("#app").innerHTML = `${head}<div class="stack"><div class="qrbox"><div class="empty">Joining…</div></div></div>`; return; }
+  if (st.stage === "show") { $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Now hold this screen up to the laptop camera</p><div class="qrbox" id="qrbox"></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
+      <p class="note">This phone is <b>${esc(curCamp()?.prefix || "")}</b>. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p></div>`;
+    const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campJoin") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
+    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); return; }
+  $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Point the camera at the code on the laptop</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite"></p>
+    <label class="filebtn">${CAMP_QR_IC}<span>Take a photo of the code instead</span><input type="file" id="qrphoto" accept="image/*" capture="environment"></label></div>`;
+  campParts = { sid: "", got: {} }; campBad = ""; campCamStart();
+};
+async function joinGot(data) {
+  const st = joinSt; if (!st) return;
+  let c = curCamp();
+  if (!campOn() || !c) { // Not in the camp yet: create it from the laptop's code.
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), cd = data.camp || {};
+    c = { id: uid(), name: String(cd.name || "Camp").slice(0, 60), type: CAMP_TYPES.includes(cd.type) ? cd.type : CAMP_TYPES[0], date: okDate(cd.date) ? cd.date : today(), prefix: String(data.prefix || "CAMP").replace(/[^\w-]/g, "").slice(0, 14) || "CAMP", next: 1, salt, ver: await campHash(campPin, salt) };
+    campList().push(c); db.settings.camp = c.id; save();
+  } else if (data.prefix && !db.patients.some(p => p.camp === c.id)) { c.prefix = String(data.prefix).replace(/[^\w-]/g, "").slice(0, 14) || c.prefix; save(); }
+  joinSt = { stage: "wait" }; go("campJoin");
+  const pc = new RTCPeerConnection(linkCfg), l = { role: "send", pc, dc: null, hub: true }; links.push(l);
+  pc.ondatachannel = e => { l.dc = e.channel; linkWire(l); if (l.dc.readyState === "open") l.dc.onopen(); };
+  await pc.setRemoteDescription({ type: "offer", sdp: data.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await iceDone(pc);
+  joinSt = { stage: "show", l, parts: campChunks(await campSeal({ app: "MotionPlus Link", t: "answer", hub: 1, id: data.id, sdp: sdpSlim(pc.localDescription.sdp) })) }; go("campJoin");
+  setTimeout(() => { if (joinSt && joinSt.l === l && l.dc?.readyState !== "open") { const n = $("#qrnote"); if (n) n.textContent = "Still waiting. Check the laptop camera can see this code, and both are on the same Wi-Fi or hotspot."; } }, 20000);
+}
+async function hubGot(data) {
+  const say = m => { const s = $("#qrstat"); if (s) s.textContent = m; };
+  if (!hub || data.id !== hub.id) { say("That phone scanned an older code. Ask it to scan the code on screen now."); hz("warn"); setTimeout(campCamStart, 1500); return; }
+  const h = hub; hub = null; say(`Connecting ${curCamp()?.prefix}-${h.letter}…`);
+  await h.l.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+  hubNext().catch(() => {});
+  setTimeout(() => { if (h.l.dc.readyState !== "open") { say(`${curCamp()?.prefix}-${h.letter} didn't connect. Check it's on the same Wi-Fi or hotspot, then scan again.`); } }, 10000);
+  setTimeout(() => { if (view.name === "campHub") campCamStart(); }, 1200);
+}
+Object.assign(CAMP_ACT, {
+  campHubGo: () => { if (!window.RTCPeerConnection) return toast("This browser can't connect phones. Use Chrome or Edge."); go("campHub"); },
+  campJoinGo: () => { if (!window.RTCPeerConnection) return toast("This browser can't connect to the laptop. Use Chrome."); joinSt = null; go("campJoin"); },
+  joinPin: () => { const pin = $("#jpin")?.value || ""; if (!/^\d{6,8}$/.test(pin)) { joinSt = { stage: "pin", err: "The camp PIN has 6 to 8 digits." }; return render(); } campPin = pin; joinSt = { stage: "scan", pin }; go("campJoin"); },
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "jpin") { e.preventDefault(); CAMP_ACT.joinPin(); } });
