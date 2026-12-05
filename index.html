@@ -4859,7 +4859,7 @@ Object.assign(CAMP_ACT, {
    the laptop camera; the laptop reads it by itself and shows a fresh code for the next phone. Phones that are not in
    the camp yet join it from the same code: they only need the camp PIN, and each gets its own code letter (CAMP-A,
    CAMP-B…) so patient codes never clash. Every result then lands in the laptop's consultation desk. */
-let hub = null;
+let hub = null; const hubPend = new Map(), hubUsed = new Map();
 const hubLinks = () => linkOpen().filter(l => l.hub);
 const hubLetter = n => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 async function hubNext() {
@@ -4872,14 +4872,17 @@ async function hubMake(c) {
   const pc = new RTCPeerConnection(linkCfg), dc = pc.createDataChannel("motionplus", { ordered: true }), l = { role: "recv", pc, dc, hub: true, letter }; linkWire(l); links.push(l);
   await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
   const parts = campChunks(await campSeal({ app: "MotionPlus Link", t: "offer", hub: 1, id, prefix: `${c.prefix}-${letter}`, camp: { name: c.name, type: c.type, date: c.date }, sdp: sdpSlim(pc.localDescription.sdp) }));
-  hub = { id, l, letter, parts }; if (view.name === "campHub") render();
+  hub = { id, l, letter, parts }; hubPend.set(id, hub);
+  // Keep the last few codes valid, so a phone that scanned a code just before it changed still connects.
+  while (hubPend.size > 6) { const [k, o] = hubPend.entries().next().value; hubPend.delete(k); try { o.l.pc.close(); } catch (e) {} links = links.filter(x => x !== o.l); }
+  if (view.name === "campHub") render();
 }
 VIEWS.campHub = () => {
   const c = curCamp(); chrome(null); if (!c) return go("camp");
   const on = hubLinks();
   $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Connect phones</h1></header>
   <div class="hubgrid">
-    <section class="hubqr"><p class="qrstep">1. On each phone: <b>Join with QR</b>, then point it at this code</p><div class="qrbox big" id="qrbox"><div class="empty">Preparing the code…</div></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
+    <section class="hubqr"><p class="qrstep">1. One phone at a time: tap <b>Join with QR</b>, then scan this code</p><div class="qrbox big" id="qrbox"><div class="empty">Preparing the code…</div></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
       ${hub ? `<p class="hubnext">Next phone gets code letter <b>${esc(c.prefix)}-${esc(hub.letter)}</b></p>` : ""}</section>
     <section class="hubcam"><p class="qrstep">2. The phone shows a code back. Hold it up to this camera</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite">Waiting for a phone…</p>
       <h2 class="sect">Connected phones · ${on.length}</h2>
@@ -4902,7 +4905,8 @@ VIEWS.campJoin = () => {
       <button class="primary wide" data-act="joinPin">Next: scan the laptop</button></form>`; setTimeout(() => $("#jpin")?.focus(), 50); return; }
   if (st.stage === "wait") { $("#app").innerHTML = `${head}<div class="stack"><div class="qrbox"><div class="empty">Joining…</div></div></div>`; return; }
   if (st.stage === "show") { $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Now hold this screen up to the laptop camera</p><div class="qrbox" id="qrbox"></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
-      <p class="note">This phone is <b>${esc(curCamp()?.prefix || "")}</b>. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p></div>`;
+      <p class="note">This phone is <b>${esc(curCamp()?.prefix || "")}</b>. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p>
+      <button class="wide" data-act="joinAgain">Scan the laptop again</button></div>`;
     const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campJoin") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
     clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); return; }
   $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Point the camera at the code on the laptop</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite"></p>
@@ -4925,17 +4929,24 @@ async function joinGot(data) {
   setTimeout(() => { if (joinSt && joinSt.l === l && l.dc?.readyState !== "open") { const n = $("#qrnote"); if (n) n.textContent = "Still waiting. Check the laptop camera can see this code, and both are on the same Wi-Fi or hotspot."; } }, 20000);
 }
 async function hubGot(data) {
-  const say = m => { const s = $("#qrstat"); if (s) s.textContent = m; };
-  if (!hub || data.id !== hub.id) { say("That phone scanned an older code. Ask it to scan the code on screen now."); hz("warn"); setTimeout(campCamStart, 1500); return; }
-  const h = hub; hub = null; say(`Connecting ${curCamp()?.prefix}-${h.letter}…`);
+  const say = m => { const s = $("#qrstat"); if (s) s.textContent = m; }, pre = curCamp()?.prefix || "", again = () => setTimeout(() => { if (view.name === "campHub") campCamStart(); }, 1500);
+  const used = hubUsed.get(data.id);
+  if (used) { // The camera read the same phone's code again, or a second phone used a code another phone already took.
+    if (used.sdp === data.sdp) say(used.l.dc.readyState === "open" ? `${pre}-${used.letter} is already connected. Next phone: scan the code on screen.` : `Connecting ${pre}-${used.letter}…`);
+    else { say(`That phone scanned a code another phone already used. On that phone tap "Scan the laptop again" and scan the code on screen now.`); hz("warn"); }
+    return again(); }
+  const h = hubPend.get(data.id);
+  if (!h) { say(`That code has expired. On the phone tap "Scan the laptop again" and scan the code on screen now.`); hz("warn"); return again(); }
+  hubPend.delete(data.id); hubUsed.set(data.id, { l: h.l, letter: h.letter, sdp: data.sdp }); say(`Connecting ${pre}-${h.letter}…`); hz("tick");
   await h.l.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
-  hubNext().catch(() => {});
-  setTimeout(() => { if (h.l.dc.readyState !== "open") { say(`${curCamp()?.prefix}-${h.letter} didn't connect. Check it's on the same Wi-Fi or hotspot, then scan again.`); } }, 10000);
-  setTimeout(() => { if (view.name === "campHub") campCamStart(); }, 1200);
+  if (hub && hub.id === data.id) { hub = null; hubNext().catch(() => {}); }
+  setTimeout(() => { if (h.l.dc.readyState !== "open") say(`${pre}-${h.letter} didn't connect. Check it's on the same Wi-Fi or hotspot as this laptop, then on the phone tap "Scan the laptop again".`); }, 12000);
+  again();
 }
 Object.assign(CAMP_ACT, {
   campHubGo: () => { if (!window.RTCPeerConnection) return toast("This browser can't connect phones. Use Chrome or Edge."); go("campHub"); },
   campJoinGo: () => { if (!window.RTCPeerConnection) return toast("This browser can't connect to the laptop. Use Chrome."); joinSt = null; go("campJoin"); },
+  joinAgain: () => { const l = joinSt?.l; if (l) { try { l.pc.close(); } catch (e) {} links = links.filter(x => x !== l); } joinSt = { stage: "scan" }; go("campJoin"); },
   joinPin: () => { const pin = $("#jpin")?.value || ""; if (!/^\d{6,8}$/.test(pin)) { joinSt = { stage: "pin", err: "The camp PIN has 6 to 8 digits." }; return render(); } campPin = pin; joinSt = { stage: "scan", pin }; go("campJoin"); },
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "jpin") { e.preventDefault(); CAMP_ACT.joinPin(); } });
