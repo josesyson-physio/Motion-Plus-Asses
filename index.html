@@ -1060,7 +1060,7 @@ header .camptag{margin-left:8px}
 .campgo button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:18px;text-align:left;min-height:92px}
 .campgo button svg{width:22px;height:22px}
 .campgo small{font-size:12px;opacity:.75;font-weight:500}
-.qrbox{background:#fff;border-radius:20px;padding:14px;max-width:420px;width:100%;margin:0 auto;aspect-ratio:1;display:grid;place-items:center}
+.qrbox{background:#fff;border-radius:20px;padding:14px;max-width:min(420px,calc(100dvh - 300px));min-width:min(260px,100%);width:100%;margin:8px auto 0;aspect-ratio:1;display:grid;place-items:center;scroll-margin-top:96px}
 .qrbox svg{width:100%;height:100%;display:block}
 .qrbox .empty{color:#333}
 .qrstep{text-align:center;font-weight:700;min-height:1.4em}
@@ -4598,12 +4598,15 @@ VIEWS.campLock = () => {
 };
 
 // ---------- QR handoff ----------
+// Keep the whole code on screen and clear of the header, so the other phone can read it.
+function qrCenter() { requestAnimationFrame(() => { const el = $("#qrbox"); if (!el) return; const r = el.getBoundingClientRect(), top = (document.querySelector("#app header")?.getBoundingClientRect().bottom || 0) + 8;
+  if (r.top < top || r.bottom > innerHeight - 8) window.scrollTo({ top: Math.max(0, scrollY + r.top - top - Math.max(0, (innerHeight - top - r.height) / 2)) }); }); }
 function qrSVG(text) { const q = qrcode(0, "L"); q.addData(text, "Byte"); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
 function campBundle(p) { const c = curCamp(); return { app: "MotionPlus Camp", v: 1, camp: { name: c.name, type: c.type, date: c.date }, patient: p, assessments: db.assessments.filter(a => a.pid === p.id) }; }
 async function campPack(p) { return campChunks(await campSeal(campBundle(p))); }
-function campChunks(s) { const sid = Math.random().toString(36).slice(2, 7), size = 650, n = Math.ceil(s.length / size); return Array.from({ length: n }, (_, i) => `MPC1|${sid}|${i + 1}|${n}|${s.slice(i * size, (i + 1) * size)}`); }
+function campChunks(s) { const sid = Math.random().toString(36).slice(2, 7), size = 950, n = Math.ceil(s.length / size); return Array.from({ length: n }, (_, i) => `MPC1|${sid}|${i + 1}|${n}|${s.slice(i * size, (i + 1) * size)}`); }
 async function campSeal(obj) {
   const json = new TextEncoder().encode(JSON.stringify(obj));
   let body = json, z = 0;
@@ -4627,7 +4630,7 @@ VIEWS.campSend = id => {
     <p class="note">On the explaining phone, open the camp home and tap Receive by QR, then point it at this screen. Both phones need the same camp PIN. Turn the screen brightness up if it struggles.</p></div>`;
   campPack(p).then(parts => { let i = 0; const show = () => { const el = $("#qrbox"); if (!el || view.name !== "campSend") return clearInterval(campTick);
       el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}. The codes change by themselves; keep the phones steady.` : "Ready to scan."; i = (i + 1) % parts.length; };
-    clearInterval(campTick); show(); if (parts.length > 1) campTick = setInterval(show, 1100); })
+    clearInterval(campTick); show(); qrCenter(); if (parts.length > 1) campTick = setInterval(show, 1100); })
     .catch(() => { const el = $("#qrbox"); if (el) el.innerHTML = `<div class="empty">The code couldn't be made on this phone.</div>`; });
 };
 function campStopCam() { if (campCam) { campCam.getTracks().forEach(t => t.stop()); campCam = null; } }
@@ -4798,7 +4801,7 @@ VIEWS.campLink = () => {
       : `<div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite">Point the camera at the other phone's code.</p>
       <label class="filebtn">${CAMP_QR_IC}<span>Take a photo of the code instead</span><input type="file" id="qrphoto" accept="image/*" capture="environment"></label>`}</div>`;
   if (show) { const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campLink") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
-    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
+    clearInterval(campTick); tick(); qrCenter(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
   else { campParts = { sid: "", got: {} }; campBad = ""; campCamStart(); }
 };
 // Keep only what the other phone needs from the connection details, so the code stays small.
@@ -4907,7 +4910,7 @@ VIEWS.campHub = () => {
   <p class="note">The code is locked with the camp PIN, so only phones that know it can join. Keep this app open on the laptop during the camp.</p>`;
   if (!hub && !hubNext.busy) { hubNext().catch(() => { const el = $("#qrbox"); if (el) el.innerHTML = `<div class="empty">This browser can't connect phones. Use Chrome or Edge.</div>`; }); }
   else if (hub) { const parts = hub.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campHub") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
-    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
+    clearInterval(campTick); tick(); qrCenter(); if (parts.length > 1) campTick = setInterval(tick, 1100); }
   campParts = { sid: "", got: {} }; campBad = ""; campCamStart();
 };
 // Phone side: join the camp (or the laptop) by scanning the laptop's code.
@@ -4923,7 +4926,7 @@ VIEWS.campJoin = () => {
       <p class="note">This is the ${hubDot(curCamp()?.prefix)}<b>${esc(curCamp()?.prefix || "")} phone</b>. Its patient codes start with ${esc(curCamp()?.prefix || "")}. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p>
       <button class="wide" data-act="joinAgain">Scan the laptop again</button></div>`;
     const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campJoin") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
-    clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); return; }
+    clearInterval(campTick); tick(); qrCenter(); if (parts.length > 1) campTick = setInterval(tick, 1100); return; }
   $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Point the camera at the code on the laptop</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite"></p>
     <label class="filebtn">${CAMP_QR_IC}<span>Take a photo of the code instead</span><input type="file" id="qrphoto" accept="image/*" capture="environment"></label></div>`;
   campParts = { sid: "", got: {} }; campBad = ""; campCamStart();
