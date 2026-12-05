@@ -1314,6 +1314,10 @@ body.consult .app{max-width:none;padding:0;animation:none!important;transform:no
 .hubphones b{font-family:var(--mono)}.hubphones small{grid-column:2;color:var(--muted)}
 .desk .wide+.wide{margin-top:8px}
 .app:has(.hubgrid){max-width:1300px}
+.hubdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent);vertical-align:-1px;margin-right:6px}
+.hubphones div .hubdot{grid-row:1/3}
+.campup{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:18px;min-height:92px}
+.campup span{display:grid;gap:4px}.campup small{color:var(--muted);font-weight:400}
 /* ---------- Camp consultation room: bright ivory stage, black-glass instrument panels, sized for a projector ---------- */
 html:has(body.camproom){background:#f5efe2}
 body.consult.camproom{--bg:#f5efe2;--surface:#fffdf7;--raised:#ffffff;--sunk:#ece4d2;--line:#e0d5bd;--ink:#141414;--muted:#6a6356;--gold:#b98a00;background:#f5efe2;color:var(--ink)}

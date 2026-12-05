@@ -28,7 +28,10 @@ render = function () {
 };
 const campPatient0 = VIEWS.patient;
 VIEWS.patient = id => { campPatient0(id); const p = P(id); if (!campOn() || !p) return; const n = db.assessments.filter(a => a.pid === id).length;
-  chrome(null, `<button data-act="campSend" data-id="${id}" ${n ? "" : "disabled"}>Send by QR</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`);
+  const toLap = linkOpen().some(l => l.role === "send");
+  chrome(null, toLap ? `<button disabled>${n ? "✓ On the laptop" : "Assess to send"}</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`
+    : `<button data-act="campFileSave" ${n ? "" : "disabled"}>Save file for laptop</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`);
+  if (n && !toLap) $("#app .ptools")?.insertAdjacentHTML("afterend", `<button class="linkbar" data-act="campSend" data-id="${id}"><span class="grow"><b>Send this patient by QR</b><small>Only if there's no link and no way to share a file</small></span><span class="chev" aria-hidden="true">›</span></button>`);
   const h = $("#app header h1"); if (h) h.insertAdjacentHTML("afterend", `<span class="camptag">Camp</span>`);
   const done = db.assessments.some(a => a.pid === id && a.tid === "camptests");
   $("#app .ptools")?.insertAdjacentHTML("beforeend", `<button class="ptool" data-act="startForm" data-tid="camptests" data-pid="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 15h9"/></svg><span><b>Physio tests</b><small>${done ? "Done · tap to add more" : "Special tests for the report"}</small></span></button>`); };
@@ -45,10 +48,12 @@ VIEWS.camp = () => {
       <button class="primary" data-act="newPatient"><b>+ New camp patient</b><small>Code ${esc(nextCodePreview())}</small></button>
       <button data-act="campRecvGo">${CAMP_QR_IC}<b>Receive by QR</b><small>From another camp phone</small></button>
     </div>
+    <div class="campgo"><button data-act="campFileSave">${CAMP_FILE_IC}<b>Save results file</b><small>${ps.length === 1 ? "1 patient" : `All ${ps.length} patients`}, to send to the laptop by WhatsApp, Bluetooth or USB</small></button>
+      <label class="filebtn campup">${CAMP_FILE_IC}<span><b>Upload results files</b><small>On the laptop: files from the phones</small></span><input type="file" class="campfiles" multiple accept=".json,application/json,text/plain"></label></div>
     <button class="linkbar desk" data-act="campDeskGo"><span class="grow"><b>Consultation desk</b><small>Type the patient code to open their report. For the laptop or tablet in the consultation room.</small></span><span class="chev" aria-hidden="true">›</span></button>
     <input id="q" type="search" placeholder="Search ${ps.length} camp patients" value="${esc(q)}" aria-label="Search camp patients">
     <div class="stack" id="plist"></div>
-    <p class="note">This phone shows only camp tools. Assess with Posture or Gait, and linked phones get every result by themselves. Without a link, tap Send by QR on the patient.</p>
+    <p class="note">This phone shows only camp tools. Once connected to the laptop, every result goes there by itself. Without Wi-Fi, tap Save results file and send it to the laptop.</p>
     <div class="danger"><button class="link-danger" data-act="campEnd">End camp mode</button></div>
   </div>`;
   listPatients();
@@ -164,6 +169,7 @@ function campImport(data, quiet) {
     if (!have.has(a.id)) { db.assessments.push(a); added++; }
     else { const i = db.assessments.findIndex(x => x.id === a.id); if (JSON.stringify(db.assessments[i].values) !== JSON.stringify(a.values)) { db.assessments[i] = a; added++; } } }
   save(); hz("success");
+  if (quiet === "file") return;
   if (quiet) { linkLog.unshift({ code: p.code, at: Date.now() }); linkLog.length = Math.min(linkLog.length, 20);
     if (added) toast(`${p.code} arrived from the assessing phone, ${added} result${added > 1 ? "s" : ""}.`);
     if (view.name === "camp" || view.name === "patients" || view.name === "campDesk" || (view.name === "patient" && view.args && view.args[0] === p.id)) render(); return; }
@@ -233,15 +239,15 @@ function linkStatusHTML() {
   const on = linkOpen(), send = on.some(l => l.role === "send"), recv = on.filter(l => l.role === "recv").length;
   if (!on.length) return `<div class="campgo"><button class="primary" data-act="campJoinGo">${CAMP_QR_IC}<b>Join with QR</b><small>Phones: scan the consultation laptop</small></button><button data-act="campHubGo">${CAMP_QR_IC}<b>Connect phones</b><small>Laptop: show the code for phones</small></button></div><button class="linkbar" data-act="linkStart"><span class="ldot off"></span><span class="grow"><b>Link phones</b><small>Pair once with the other phone. Results then go across by themselves.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   const last = linkLog[0], when = last ? new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? (on.some(l => l.hub) ? "Connected: results go to the laptop" : "Linked: results go to the explaining phone") : `Connected: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="${on.some(l => l.hub) ? "campHubGo" : "linkAdd"}">+ Phone</button>` : ""}</div>`;
+  return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? (on.some(l => l.hub) ? `${hubDot(curCamp()?.prefix)}${esc(curCamp()?.prefix || "")} phone: results go to the laptop` : "Linked: results go to the explaining phone") : `Connected: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="${on.some(l => l.hub) ? "campHubGo" : "linkAdd"}">+ Phone</button>` : ""}</div>`;
 }
 const linkCfg = { iceServers: [] };
 const iceDone = pc => new Promise(r => { if (pc.iceGatheringState === "complete") return r(); const t = setTimeout(r, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
 function linkWire(l) {
   const dc = l.dc, buf = {};
-  dc.onopen = () => { hz("success"); keepAwake(true); if (l.hub && l.role === "recv") { toast(`${curCamp()?.prefix}-${l.letter} connected.`); if (view.name === "campHub" || view.name === "campDesk") render(); return; }
+  dc.onopen = () => { hz("success"); keepAwake(true); if (l.hub && l.role === "recv") { toast(`${l.letter} phone connected.`); if (view.name === "campHub" || view.name === "campDesk") render(); return; }
     toast(l.role === "send" ? (l.hub ? "Connected to the laptop. Results now go there by themselves." : "Phones linked. Results now go across by themselves.") : "Phones linked. Results will arrive here."); linkSt = null; joinSt = null; if (l.role === "send") linkSync(); go("camp"); };
-  dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast(l.hub && l.role === "recv" ? `${curCamp()?.prefix}-${l.letter} disconnected. It can scan the laptop code again.` : l.hub ? "The link to the laptop was lost. Tap Join with QR to connect again." : "The link to the other phone was lost. Tap Link phones to pair again."); if (["camp", "campHub", "campDesk"].includes(view.name)) render(); };
+  dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast(l.hub && l.role === "recv" ? `${l.letter} phone disconnected. It can scan the laptop code again.` : l.hub ? "The link to the laptop was lost. Tap Join with QR to connect again." : "The link to the other phone was lost. Tap Link phones to pair again."); if (["camp", "campHub", "campDesk"].includes(view.name)) render(); };
   dc.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
     if (!m || typeof m.k !== "string" || typeof m.d !== "string" || !(m.n > 0 && m.n < 400) || !(m.i >= 0 && m.i < m.n)) return;
     const b = buf[m.k] || (buf[m.k] = []); b[m.i] = m.d; if (b.filter(x => x != null).length < m.n) return; delete buf[m.k];
@@ -332,9 +338,10 @@ VIEWS.campDesk = () => {
   <div class="stack desk">
     <label class="deskin"><span>Patient code</span><input id="deskq" inputmode="numeric" autocomplete="off" placeholder="e.g. 12" aria-label="Patient code" value="${esc(deskVal)}"></label>
     <button class="primary wide" data-act="deskOpen">Open report</button><button class="wide" data-act="campHubGo">Connect phones · ${hubLinks().length} connected</button>
+    <label class="filebtn">${CAMP_FILE_IC}<span>Upload results files from phones</span><input type="file" class="campfiles" multiple accept=".json,application/json,text/plain"></label>
     <p class="err" id="deskerr" aria-live="polite"></p>
-    ${recent.length ? `<h2 class="sect">Ready to explain</h2><div class="deskgrid">${recent.map(p => `<button data-act="deskPick" data-pid="${p.id}"><b>${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.dx].filter(Boolean).join(" · ")) || "&nbsp;"}</small></button>`).join("")}</div>` : ""}
-    <p class="note">${linked ? "This device is linked, so new patients appear here as soon as they are assessed." : "This device isn't linked yet. On the camp home, tap Link phones once so patients arrive here by themselves."} Typing just the number works: 12 opens ${esc((curCamp()?.prefix || "CAMP") + "-0012")}.</p>
+    ${recent.length ? `<h2 class="sect">Ready to explain</h2><div class="deskgrid">${recent.map(p => `<button data-act="deskPick" data-pid="${p.id}"><b>${hubDot(p.code)}${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.dx].filter(Boolean).join(" · ")) || "&nbsp;"}</small></button>`).join("")}</div>` : ""}
+    <p class="note">${linked ? "This device is linked, so new patients appear here as soon as they are assessed." : "This device isn't linked yet. On the camp home, tap Link phones once so patients arrive here by themselves."} Type the colour and number, like RED12, or just 12 if only one phone has that number. Each phone's colour shows beside its patients.</p>
   </div>`;
   const i = $("#deskq"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus();
 };
@@ -355,7 +362,11 @@ Object.assign(CAMP_ACT, {
    CAMP-B…) so patient codes never clash. Every result then lands in the laptop's consultation desk. */
 let hub = null; const hubPend = new Map(), hubUsed = new Map();
 const hubLinks = () => linkOpen().filter(l => l.hub);
-const hubLetter = n => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+// Each phone gets a colour name, easy to say out loud and to tell apart: RED-0012 came from the red phone.
+const HUB_NAMES = [["RED", "#ff5a47"], ["BLUE", "#4c8dff"], ["GREEN", "#2fbf7f"], ["GOLD", "#ffd60a"], ["PINK", "#ff6fae"], ["TEAL", "#22c3c3"], ["ORANGE", "#ff9a2e"], ["PURPLE", "#a77bff"], ["SILVER", "#b8c0cc"], ["BROWN", "#b07a4f"], ["NAVY", "#3556a8"], ["LIME", "#a6e22e"]];
+const hubLetter = n => HUB_NAMES[n % HUB_NAMES.length][0] + (n >= HUB_NAMES.length ? Math.floor(n / HUB_NAMES.length) + 1 : "");
+const hubCol = name => (HUB_NAMES.find(x => String(name || "").toUpperCase().startsWith(x[0])) || [0, "#9aa3ad"])[1];
+const hubDot = name => `<i class="hubdot" style="--hc:${hubCol(name)}"></i>`;
 async function hubNext() {
   const c = curCamp(); if (!c || !campPin || hubNext.busy) return; hubNext.busy = true;
   try { await hubMake(c); } finally { hubNext.busy = false; }
@@ -365,7 +376,7 @@ async function hubMake(c) {
   c.hubN = n + 1; save();
   const pc = new RTCPeerConnection(linkCfg), dc = pc.createDataChannel("motionplus", { ordered: true }), l = { role: "recv", pc, dc, hub: true, letter }; linkWire(l); links.push(l);
   await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
-  const parts = campChunks(await campSeal({ app: "MotionPlus Link", t: "offer", hub: 1, id, prefix: `${c.prefix}-${letter}`, camp: { name: c.name, type: c.type, date: c.date }, sdp: sdpSlim(pc.localDescription.sdp) }));
+  const parts = campChunks(await campSeal({ app: "MotionPlus Link", t: "offer", hub: 1, id, prefix: letter, camp: { name: c.name, type: c.type, date: c.date }, sdp: sdpSlim(pc.localDescription.sdp) }));
   hub = { id, l, letter, parts }; hubPend.set(id, hub);
   // Keep the last few codes valid, so a phone that scanned a code just before it changed still connects.
   while (hubPend.size > 6) { const [k, o] = hubPend.entries().next().value; hubPend.delete(k); try { o.l.pc.close(); } catch (e) {} links = links.filter(x => x !== o.l); }
@@ -377,10 +388,10 @@ VIEWS.campHub = () => {
   $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Connect phones</h1></header>
   <div class="hubgrid">
     <section class="hubqr"><p class="qrstep">1. One phone at a time: tap <b>Join with QR</b>, then scan this code</p><div class="qrbox big" id="qrbox"><div class="empty">Preparing the code…</div></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
-      ${hub ? `<p class="hubnext">Next phone gets code letter <b>${esc(c.prefix)}-${esc(hub.letter)}</b></p>` : ""}</section>
+      ${hub ? `<p class="hubnext">Next phone will be <b>${hubDot(hub.letter)}${esc(hub.letter)}</b></p>` : ""}</section>
     <section class="hubcam"><p class="qrstep">2. The phone shows a code back. Hold it up to this camera</p><div class="qrcam"><video id="qrv" playsinline muted></video><i class="qrframe" aria-hidden="true"></i></div><p class="qrstep" id="qrstat" aria-live="polite">Waiting for a phone…</p>
       <h2 class="sect">Connected phones · ${on.length}</h2>
-      ${on.length ? `<div class="hubphones">${on.map(l => `<div><span class="ldot"></span><b>${esc(c.prefix)}-${esc(l.letter)}</b><small>${l.got ? `${l.got} result${l.got > 1 ? "s" : ""} received` : "Connected"}</small></div>`).join("")}</div>` : `<p class="note">None yet. Every phone must be on the same Wi-Fi or hotspot as this laptop.</p>`}
+      ${on.length ? `<div class="hubphones">${on.map(l => `<div>${hubDot(l.letter)}<b>${esc(l.letter)} phone</b><small>${l.got ? `${l.got} result${l.got > 1 ? "s" : ""} received` : "Connected"}</small></div>`).join("")}</div>` : `<p class="note">None yet. Every phone must be on the same Wi-Fi or hotspot as this laptop.</p>`}
       <button class="primary wide" data-act="campDeskGo">Open the consultation desk</button></section>
   </div>
   <p class="note">The code is locked with the camp PIN, so only phones that know it can join. Keep this app open on the laptop during the camp.</p>`;
@@ -399,7 +410,7 @@ VIEWS.campJoin = () => {
       <button class="primary wide" data-act="joinPin">Next: scan the laptop</button></form>`; setTimeout(() => $("#jpin")?.focus(), 50); return; }
   if (st.stage === "wait") { $("#app").innerHTML = `${head}<div class="stack"><div class="qrbox"><div class="empty">Joining…</div></div></div>`; return; }
   if (st.stage === "show") { $("#app").innerHTML = `${head}<div class="stack"><p class="qrstep">Now hold this screen up to the laptop camera</p><div class="qrbox" id="qrbox"></div><p class="qrstep" id="qrnote" aria-live="polite"></p>
-      <p class="note">This phone is <b>${esc(curCamp()?.prefix || "")}</b>. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p>
+      <p class="note">This is the ${hubDot(curCamp()?.prefix)}<b>${esc(curCamp()?.prefix || "")} phone</b>. Its patient codes start with ${esc(curCamp()?.prefix || "")}. It connects as soon as the laptop reads this code. Turn the brightness up if it struggles.</p>
       <button class="wide" data-act="joinAgain">Scan the laptop again</button></div>`;
     const parts = st.parts; let i = 0; const tick = () => { const el = $("#qrbox"); if (!el || view.name !== "campJoin") return clearInterval(campTick); el.innerHTML = qrSVG(parts[i]); $("#qrnote").textContent = parts.length > 1 ? `Code ${i + 1} of ${parts.length}, changing by itself.` : ""; i = (i + 1) % parts.length; };
     clearInterval(campTick); tick(); if (parts.length > 1) campTick = setInterval(tick, 1100); return; }
@@ -426,15 +437,15 @@ async function hubGot(data) {
   const say = m => { const s = $("#qrstat"); if (s) s.textContent = m; }, pre = curCamp()?.prefix || "", again = () => setTimeout(() => { if (view.name === "campHub") campCamStart(); }, 1500);
   const used = hubUsed.get(data.id);
   if (used) { // The camera read the same phone's code again, or a second phone used a code another phone already took.
-    if (used.sdp === data.sdp) say(used.l.dc.readyState === "open" ? `${pre}-${used.letter} is already connected. Next phone: scan the code on screen.` : `Connecting ${pre}-${used.letter}…`);
+    if (used.sdp === data.sdp) say(used.l.dc.readyState === "open" ? `${used.letter} phone is already connected. Next phone: scan the code on screen.` : `Connecting ${used.letter} phone…`);
     else { say(`That phone scanned a code another phone already used. On that phone tap "Scan the laptop again" and scan the code on screen now.`); hz("warn"); }
     return again(); }
   const h = hubPend.get(data.id);
   if (!h) { say(`That code has expired. On the phone tap "Scan the laptop again" and scan the code on screen now.`); hz("warn"); return again(); }
-  hubPend.delete(data.id); hubUsed.set(data.id, { l: h.l, letter: h.letter, sdp: data.sdp }); say(`Connecting ${pre}-${h.letter}…`); hz("tick");
+  hubPend.delete(data.id); hubUsed.set(data.id, { l: h.l, letter: h.letter, sdp: data.sdp }); say(`Connecting ${h.letter} phone…`); hz("tick");
   await h.l.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
   if (hub && hub.id === data.id) { hub = null; hubNext().catch(() => {}); }
-  setTimeout(() => { if (h.l.dc.readyState !== "open") say(`${pre}-${h.letter} didn't connect. Check it's on the same Wi-Fi or hotspot as this laptop, then on the phone tap "Scan the laptop again".`); }, 12000);
+  setTimeout(() => { if (h.l.dc.readyState !== "open") say(`${h.letter} phone didn't connect. Check it's on the same Wi-Fi or hotspot as this laptop, then on the phone tap "Scan the laptop again".`); }, 12000);
   again();
 }
 Object.assign(CAMP_ACT, {
@@ -444,3 +455,29 @@ Object.assign(CAMP_ACT, {
   joinPin: () => { const pin = $("#jpin")?.value || ""; if (!/^\d{6,8}$/.test(pin)) { joinSt = { stage: "pin", err: "The camp PIN has 6 to 8 digits." }; return render(); } campPin = pin; joinSt = { stage: "scan", pin }; go("campJoin"); },
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "jpin") { e.preventDefault(); CAMP_ACT.joinPin(); } });
+
+/* ---------- Results file ----------
+   When the phones can't link (no shared Wi-Fi), each phone saves one file with all its camp results, locked with the
+   camp PIN. Send it to the laptop any way (WhatsApp, Bluetooth, Nearby Share, USB) and upload it there. Uploading
+   again later only adds what's new. */
+const CAMP_FILE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M12 18v-7M9 14l3 3 3-3"/></svg>';
+async function campFileSave() {
+  const c = curCamp(); if (!c || !campPin) return;
+  const items = db.patients.filter(p => p.camp === c.id).map(campBundle).filter(b => b.assessments.length);
+  if (!items.length) return toast("No results to save yet. Assess a patient first.");
+  const file = JSON.stringify({ app: "MotionPlus Camp File", v: 1, from: c.prefix, n: items.length, data: await campSeal({ app: "MotionPlus Camp Batch", items }) });
+  const name = `motionplus-${c.prefix}-${today()}-${new Date().toTimeString().slice(0, 5).replace(":", "")}.json`;
+  if (await (window.claude?.use ? saveFile(name, file) : downloadFile(name, file, "application/json"))) toast(`Saved ${items.length} patient${items.length > 1 ? "s" : ""}. Send the file to the laptop and tap Upload results files there.`);
+}
+document.addEventListener("change", async e => {
+  if (!e.target.classList?.contains("campfiles") || !e.target.files?.length) return;
+  let pts = 0, bad = 0; const from = new Set();
+  for (const f of e.target.files) {
+    try { const j = JSON.parse(await f.text()); if (j.app !== "MotionPlus Camp File") throw 0; const d = await campOpen(j.data); if (d.app !== "MotionPlus Camp Batch") throw 0;
+      for (const b of d.items || []) { try { campImport(b, "file"); pts++; } catch (err) {} } from.add(j.from); }
+    catch (err) { bad++; } }
+  e.target.value = ""; hz(pts ? "success" : "warn");
+  toast(pts ? `Uploaded ${pts} patient${pts > 1 ? "s" : ""} from ${[...from].join(", ")}${bad ? `. ${bad} file${bad > 1 ? "s" : ""} couldn't open: wrong camp PIN or not a camp file` : ""}.` : "Those files couldn't open. Check they're camp files from phones with the same camp PIN.");
+  if (["camp", "campDesk", "patients"].includes(view.name)) render();
+});
+Object.assign(CAMP_ACT, { campFileSave: () => campFileSave().catch(() => toast("The file couldn't be saved on this phone.")) });
