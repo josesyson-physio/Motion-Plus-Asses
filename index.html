@@ -1316,6 +1316,21 @@ body.consult .app{max-width:none;padding:0;animation:none!important;transform:no
 .app:has(.hubgrid){max-width:1300px}
 .hubdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent);vertical-align:-1px;margin-right:6px}
 .hubphones div .hubdot{grid-row:1/3}
+body.campexplain #tabs [data-tab="tools"]{display:none!important}
+.savefile{display:flex;align-items:center;justify-content:center;gap:8px}.savefile svg{width:18px;height:18px;flex:none}
+.rolebtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;border-radius:14px;background:var(--sunk);border:1px dashed var(--line)}.rolebtn small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.linkbar.desk.big{padding:18px;border-color:var(--accent)}.linkbar.desk.big b{font-size:20px}
+.bigadd{padding:18px!important;display:flex;flex-direction:column;align-items:center;gap:2px}.bigadd b{font-size:19px}
+.hubbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.hubbar.on{border-color:#1f6b46;background:color-mix(in srgb,#2fbf7f 10%,var(--surface))}
+.hubbar b{display:block}.hubchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hubchips span{font:600 12px var(--mono);padding:4px 9px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}.hubchips span.off{opacity:.55}
+.deskstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.deskstats div{padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.deskstats b{display:block;font:800 26px var(--display)}.deskstats small{color:var(--muted)}
+.deskgrid button.seen{opacity:.7}.deskgrid button em{font-style:normal;font-size:11px;color:#2fbf7f}
+.deskdone summary{cursor:pointer;font-weight:700;padding:8px 0}
+.warnbar{border-color:#8a5a00!important;background:color-mix(in srgb,#ffb21f 10%,var(--surface))!important}
+.zipbar{height:10px;border-radius:6px;background:var(--sunk);overflow:hidden}.zipbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .campup{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:18px;min-height:92px}
 .campup span{display:grid;gap:4px}.campup small{color:var(--muted);font-weight:400}
 /* ---------- Camp consultation room: bright ivory stage, black-glass instrument panels, sized for a projector ---------- */
@@ -4437,6 +4452,7 @@ VIEWS.consult = pid => {
     if (!CC.busy[pid]) { CC.busy[pid] = 1; ccLoad(p).catch(e => { console.error(e); CC.cache[pid] = { key: ccKey(p), M: {}, E: {}, D: {}, probs: [], ok: [], tf: [] }; }).finally(() => { CC.busy[pid] = 0; if (view.name === "consult" && CS.pid === pid) render(); }); }
     CS.pid = pid; return; }
   document.body.classList.toggle("camproom", camp);
+  if (camp && !p.explained) { p.explained = Date.now(); save(); }
   CS.pid = pid; const key = CS.joint || jointFor(p), slides = consultSlides(p); CS.i = Math.min(CS.i, slides.length - 1);
   document.body.classList.add("consult"); chrome(null, "");
   $("#app").innerHTML = `<div class="cdeck">
@@ -4518,6 +4534,10 @@ let campPin = null, campMsg = "", campTick = 0, campCam = null, campParts = { si
 function campList() { return db.camps || (db.camps = []); }
 function curCamp() { return db.settings && db.settings.camp ? campList().find(c => c.id === db.settings.camp) : null; }
 function campOn() { return !locked && !!curCamp(); }
+// What this device does at the camp: "explain" (consultation laptop), "assess" (camp phone) or "both" (one device runs it all).
+const CAMP_ROLES = { explain: ["Explaining", "Consultation laptop: shows reports to patients. No assessment tools."], assess: ["Assessing", "Camp phone: posture, gait and physio tests. Results go to the laptop."], both: ["Both", "One device runs the whole camp."] };
+function campRole() { const r = curCamp()?.role; return CAMP_ROLES[r] ? r : "both"; }
+const CAMP_NOT = { assess: ["consult", "campDesk", "campHub"], explain: ["campJoin", "campSend", "pickPatient", "tool", "tools", "form", "editPatient"] };
 function campOf(p) { return p && p.camp ? campList().find(c => c.id === p.camp) || null : null; }
 // Clinic screens hide camp patients; camp screens show only this camp's patients.
 function inScope(p) { return campOn() ? p.camp === db.settings.camp : !campOf(p); }
@@ -4528,17 +4548,21 @@ const campPinIn = id => `<input id="${id}" type="password" inputmode="numeric" a
 // Camp screens take over the home, settings and library screens while camp mode is on.
 const campRender0 = render;
 render = function () {
-  const on = campOn(); document.body.classList.toggle("campmode", on);
+  const on = campOn(); document.body.classList.toggle("campmode", on); document.body.classList.toggle("campexplain", on && campRole() === "explain");
   if (!["campRecv", "campLink", "campHub", "campJoin"].includes(view.name)) campStopCam(); if (!["campSend", "campLink", "campHub", "campJoin"].includes(view.name)) clearInterval(campTick);
   if (on && view.name !== "lock") {
     if (!campPin && view.name !== "campLock") view = { name: "campLock", args: [] };
     else if (campPin && ["today", "welcome", "settings", "library", "campSetup", "builder", "campLock"].includes(view.name)) view = { name: "camp", args: [] };
+    else if (campPin && (CAMP_NOT[campRole()] || []).includes(view.name)) { toast(campRole() === "assess" ? "This phone assesses. Patients are explained on the laptop." : "This laptop explains. Assessing is done on the camp phones."); view = { name: "camp", args: [] }; }
   }
   campRender0();
 };
 const campPatient0 = VIEWS.patient;
 VIEWS.patient = id => { campPatient0(id); const p = P(id); if (!campOn() || !p) return; const n = db.assessments.filter(a => a.pid === id).length;
-  const toLap = linkOpen().some(l => l.role === "send");
+  const toLap = linkOpen().some(l => l.role === "send"), role = campRole();
+  if (role === "explain") { $("#app .ptools")?.remove(); const h = $("#app header h1"); if (h) h.insertAdjacentHTML("afterend", `<span class="camptag">Camp</span>`);
+    return chrome(null, `<button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>${n ? "Open consultation room" : "No results yet"}</button>`); }
+  if (role === "assess") chrome(null, `<button ${toLap || !n ? "disabled" : `data-act="campFileSave"`}>${toLap ? (n ? "✓ On the laptop" : "Assess to send") : n ? "Save file for laptop" : "Assess to send"}</button><button class="primary wide" data-act="newPatient">+ Next patient</button>`); else
   chrome(null, toLap ? `<button disabled>${n ? "✓ On the laptop" : "Assess to send"}</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`
     : `<button data-act="campFileSave" ${n ? "" : "disabled"}>Save file for laptop</button><button class="primary wide" data-act="consult" data-pid="${id}" ${n ? "" : "disabled"}>Consultation room</button>`);
   if (n && !toLap) $("#app .ptools")?.insertAdjacentHTML("afterend", `<button class="linkbar" data-act="campSend" data-id="${id}"><span class="grow"><b>Send this patient by QR</b><small>Only if there's no link and no way to share a file</small></span><span class="chev" aria-hidden="true">›</span></button>`);
@@ -4553,7 +4577,7 @@ VIEWS.camp = () => {
   <header class="thead">${RP_MARK("rpmark hm")}<div class="grow"><div class="psub"><span class="camptag">Screening camp</span> ${esc(c.type)} · ${fmt(c.date)}</div><h1>${esc(c.name)}</h1></div>${pinKey ? `<button class="ghost headlock" data-act="lockNow" aria-label="Lock the app">${LOCK_IC}</button>` : ""}</header>
   <div class="stack">
     <div class="stats"><div class="stat">${cnum(ps.length)}<span>Patients</span></div><div class="stat">${cnum(as.filter(a => a.tid === "posture").length)}<span>Posture</span></div><div class="stat">${cnum(as.filter(a => a.tid === "gait").length)}<span>Gait</span></div></div>
-    ${linkStatusHTML()}
+    ${campRole() !== "both" ? campRoleHome(c, ps) : `${linkStatusHTML()}
     <div class="campgo">
       <button class="primary" data-act="newPatient"><b>+ New camp patient</b><small>Code ${esc(nextCodePreview())}</small></button>
       <button data-act="campRecvGo">${CAMP_QR_IC}<b>Receive by QR</b><small>From another camp phone</small></button>
@@ -4563,11 +4587,28 @@ VIEWS.camp = () => {
     <button class="linkbar desk" data-act="campDeskGo"><span class="grow"><b>Consultation desk</b><small>Type the patient code to open their report. For the laptop or tablet in the consultation room.</small></span><span class="chev" aria-hidden="true">›</span></button>
     <input id="q" type="search" placeholder="Search ${ps.length} camp patients" value="${esc(q)}" aria-label="Search camp patients">
     <div class="stack" id="plist"></div>
-    <p class="note">This phone shows only camp tools. Once connected to the laptop, every result goes there by itself. Without Wi-Fi, tap Save results file and send it to the laptop.</p>
+    <p class="note">This phone shows only camp tools. Once connected to the laptop, every result goes there by itself. Without Wi-Fi, tap Save results file and send it to the laptop.</p>`}
+    <button class="rolebtn" data-act="campRolePick"><span class="grow"><small>This device</small><b>${CAMP_ROLES[campRole()][0]}</b></span><span class="chip neutral">Change</span></button>
     <div class="danger"><button class="link-danger" data-act="campEnd">End camp mode</button></div>
   </div>`;
   listPatients();
 };
+function campRoleHome(c, ps) {
+  const search = `<input id="q" type="search" placeholder="Search ${ps.length} camp patients" value="${esc(q)}" aria-label="Search camp patients"><div class="stack" id="plist"></div>`;
+  if (campRole() === "explain") { const wait = ps.filter(p => !p.explained && db.assessments.some(a => a.pid === p.id)).length;
+    return `${hubBarHTML()}
+    <button class="linkbar desk big" data-act="campDeskGo"><span class="grow"><b>Consultation desk</b><small>${wait ? `${wait} patient${wait > 1 ? "s" : ""} waiting to be explained` : "Patients appear here as the phones send results"}</small></span><span class="chev" aria-hidden="true">›</span></button>
+    <div class="campgo"><label class="filebtn campup">${CAMP_FILE_IC}<span><b>Upload results files</b><small>Files saved on phones that couldn't connect</small></span><input type="file" class="campfiles" multiple accept=".json,application/json,text/plain"></label>
+      <button data-act="campZip">${CAMP_ZIP_IC}<b>Finish camp</b><small>Download everything as one ZIP</small></button></div>
+    ${search}
+    <p class="note">This laptop only explains. Phones do the assessing: on each phone tap Join with QR and scan the code from Connect phones.</p>`; }
+  const on = linkOpen().some(l => l.role === "send");
+  return `${on ? linkStatusHTML() : `${hubWas ? `<div class="linkbar warnbar"><span class="ldot off"></span><span class="grow"><b>Not connected to the laptop</b><small>Results are kept on this phone and go across by themselves once you join again.</small></span></div>` : ""}<button class="linkbar" data-act="campJoinGo">${CAMP_QR_IC}<span class="grow"><b>Join with QR</b><small>Scan the code on the consultation laptop</small></span><span class="chev" aria-hidden="true">›</span></button>`}
+    <button class="primary wide bigadd" data-act="newPatient"><b>+ New camp patient</b><small>Code ${esc(nextCodePreview())}</small></button>
+    <button class="wide savefile" data-act="campFileSave">${CAMP_FILE_IC}<span>Save results file <small>(only if the laptop link isn't working)</small></span></button>
+    ${search}
+    <p class="note">This phone only assesses: posture, gait and physio tests. Every saved result goes to the laptop by itself.</p>`;
+}
 const CAMP_QR_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2.5v2.5M20.5 14.5v6h-6M17 20.5v-1"/></svg>';
 const CAMP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18L12 3z"/><path d="M12 3v17M9 20l3-6 3 6"/></svg>';
 
@@ -4578,6 +4619,7 @@ VIEWS.campSetup = () => {
   <form class="stack" onsubmit="return false">
     <p class="note">Camp mode keeps only camp patients, posture and gait analysis, reports and the consultation room. Clinic patients stay on this phone but are hidden until camp mode ends.</p>
     <div class="field"><label class="label" for="cname">Camp name</label><input id="cname" autocomplete="off" placeholder="e.g. St Mary's School, Hyderabad" maxlength="60"></div>
+    <div class="field"><label class="label" for="crole">This device will be</label><select id="crole">${["explain", "both", "assess"].map(r => `<option value="${r}" ${r === (innerWidth >= 900 ? "explain" : "both") ? "selected" : ""}>${CAMP_ROLES[r][0]}: ${CAMP_ROLES[r][1]}</option>`).join("")}</select></div>
     <div class="field"><label class="label" for="ctype">Type of camp</label><select id="ctype">${CAMP_TYPES.map(t => `<option>${t}</option>`).join("")}</select></div>
     <div class="row2"><div class="field"><label class="label" for="cdate">Date</label><input id="cdate" type="date" value="${today()}"></div>
       <div class="field"><label class="label" for="cpre">Patient code prefix</label><input id="cpre" value="CAMP" maxlength="10" autocomplete="off"></div></div>
@@ -4715,7 +4757,7 @@ const CAMP_ACT = {
     if (!/^\d{6,8}$/.test(a)) { toast("Use 6 to 8 digits for the camp PIN."); return; }
     if (weakPin(a)) { toast("That PIN is too easy to guess. Avoid repeated digits and runs like 123456."); return; }
     if (a !== b) { toast("The two PINs don't match."); return; }
-    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), c = { id: uid(), name, type, date: okDate(date) ? date : today(), prefix, next: 1, salt, ver: await campHash(a, salt) };
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), c = { id: uid(), name, type, date: okDate(date) ? date : today(), prefix, next: 1, salt, ver: await campHash(a, salt), role: CAMP_ROLES[$("#crole")?.value] ? $("#crole").value : "both" };
     campList().push(c); db.settings.camp = c.id; campPin = a; save(); celebrate("Camp mode on"); go("camp");
   },
   campResume: d => { if (!campList().some(c => c.id === d.id)) return; db.settings.camp = d.id; campPin = null; campMsg = ""; save(); go("camp"); },
@@ -4747,9 +4789,11 @@ const CAMP_ACT = {
    Wi-Fi or one phone's hotspot (no internet or mobile data needed). The phones talk directly with no server, and
    every message is also locked with the camp PIN. Both apps need to stay open. */
 let links = [], linkLog = [], linkSt = null, linkWake = null; const linkSent = new Map();
-const linkOpen = () => links.filter(l => l.dc && l.dc.readyState === "open");
+const linkOpen = () => links.filter(l => l.dc && l.dc.readyState === "open"); let hubWas = false;
 function linkStatusHTML() {
   const on = linkOpen(), send = on.some(l => l.role === "send"), recv = on.filter(l => l.role === "recv").length;
+  if (on.some(l => l.hub && l.role === "recv") || (hubSeen.size && !on.some(l => l.role === "send"))) return `${hubBarHTML()}<button class="linkbar desk" data-act="campDeskGo"><span class="grow"><b>Consultation desk</b><small>Patients waiting to be explained, and the end-of-camp ZIP</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+  if (!on.length && hubWas) return `<div class="linkbar warnbar"><span class="ldot off"></span><span class="grow"><b>Not connected to the laptop</b><small>Results are kept on this phone. Tap Join with QR to reconnect (unsent results go across by themselves), or Save results file.</small></span></div><div class="campgo"><button class="primary" data-act="campJoinGo">${CAMP_QR_IC}<b>Join with QR</b><small>Reconnect to the laptop</small></button><button data-act="campFileSave">${CAMP_FILE_IC}<b>Save results file</b><small>Send it to the laptop</small></button></div>`;
   if (!on.length) return `<div class="campgo"><button class="primary" data-act="campJoinGo">${CAMP_QR_IC}<b>Join with QR</b><small>Phones: scan the consultation laptop</small></button><button data-act="campHubGo">${CAMP_QR_IC}<b>Connect phones</b><small>Laptop: show the code for phones</small></button></div><button class="linkbar" data-act="linkStart"><span class="ldot off"></span><span class="grow"><b>Link phones</b><small>Pair once with the other phone. Results then go across by themselves.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   const last = linkLog[0], when = last ? new Date(last.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   return `<div class="linkbar on"><span class="ldot"></span><span class="grow"><b>${send ? (on.some(l => l.hub) ? `${hubDot(curCamp()?.prefix)}${esc(curCamp()?.prefix || "")} phone: results go to the laptop` : "Linked: results go to the explaining phone") : `Connected: receiving from ${recv} phone${recv > 1 ? "s" : ""}`}</b><small>${last ? `Last ${send ? "sent" : "arrived"}: ${esc(last.code)} at ${when}.` : send ? "Every saved result is sent straight away." : "New patients appear here as they arrive."} Keep this app open.</small></span>${recv ? `<button class="ghost sm" data-act="${on.some(l => l.hub) ? "campHubGo" : "linkAdd"}">+ Phone</button>` : ""}</div>`;
@@ -4758,7 +4802,7 @@ const linkCfg = { iceServers: [] };
 const iceDone = pc => new Promise(r => { if (pc.iceGatheringState === "complete") return r(); const t = setTimeout(r, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
 function linkWire(l) {
   const dc = l.dc, buf = {};
-  dc.onopen = () => { hz("success"); keepAwake(true); if (l.hub && l.role === "recv") { toast(`${l.letter} phone connected.`); if (view.name === "campHub" || view.name === "campDesk") render(); return; }
+  dc.onopen = () => { hz("success"); keepAwake(true); if (l.hub && l.role === "send") hubWas = true; if (l.hub && l.role === "recv") { hubSeen.set(l.letter, l); toast(`${l.letter} phone connected.`); if (view.name === "campHub" || view.name === "campDesk") render(); return; }
     toast(l.role === "send" ? (l.hub ? "Connected to the laptop. Results now go there by themselves." : "Phones linked. Results now go across by themselves.") : "Phones linked. Results will arrive here."); linkSt = null; joinSt = null; if (l.role === "send") linkSync(); go("camp"); };
   dc.onclose = () => { const was = links.includes(l); links = links.filter(x => x !== l); if (!linkOpen().length) keepAwake(false); if (was) toast(l.hub && l.role === "recv" ? `${l.letter} phone disconnected. It can scan the laptop code again.` : l.hub ? "The link to the laptop was lost. Tap Join with QR to connect again." : "The link to the other phone was lost. Tap Link phones to pair again."); if (["camp", "campHub", "campDesk"].includes(view.name)) render(); };
   dc.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
@@ -4845,16 +4889,22 @@ function deskFind(q) {
 }
 let deskVal = ""; document.addEventListener("input", e => { if (e.target.id === "deskq") deskVal = e.target.value; });
 VIEWS.campDesk = () => {
-  chrome(null); const ps = db.patients.filter(p => p.camp === db.settings.camp), linked = linkOpen().length;
-  const recent = ps.filter(p => db.assessments.some(a => a.pid === p.id)).slice(0, 8);
+  chrome(null); const ps = db.patients.filter(p => p.camp === db.settings.camp && db.assessments.some(a => a.pid === p.id)).sort((x, y) => (y.created || 0) - (x.created || 0));
+  const wait = ps.filter(p => !p.explained), done = ps.filter(p => p.explained);
+  const card = p => { const n = db.assessments.filter(a => a.pid === p.id).length; return `<button data-act="deskPick" data-pid="${p.id}" class="${p.explained ? "seen" : ""}"><b>${hubDot(p.code)}${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.sex, `${n} result${n > 1 ? "s" : ""}`].filter(Boolean).join(" · "))}</small>${p.explained ? `<em>✓ Explained</em>` : ""}</button>`; };
   $("#app").innerHTML = `<header>${back("tab", 'data-tab="today"')}<h1>Consultation desk</h1></header>
   <div class="stack desk">
-    <label class="deskin"><span>Patient code</span><input id="deskq" inputmode="numeric" autocomplete="off" placeholder="e.g. 12" aria-label="Patient code" value="${esc(deskVal)}"></label>
-    <button class="primary wide" data-act="deskOpen">Open report</button><button class="wide" data-act="campHubGo">Connect phones · ${hubLinks().length} connected</button>
-    <label class="filebtn">${CAMP_FILE_IC}<span>Upload results files from phones</span><input type="file" class="campfiles" multiple accept=".json,application/json,text/plain"></label>
+    ${hubBarHTML()}
+    <div class="deskstats"><div><b>${wait.length}</b><small>Waiting</small></div><div><b>${done.length}</b><small>Explained</small></div><div><b>${ps.length}</b><small>Total</small></div></div>
+    <label class="deskin"><span>Patient code</span><input id="deskq" autocomplete="off" placeholder="e.g. RED12" aria-label="Patient code" value="${esc(deskVal)}"></label>
+    <button class="primary wide" data-act="deskOpen">Open report</button>
     <p class="err" id="deskerr" aria-live="polite"></p>
-    ${recent.length ? `<h2 class="sect">Ready to explain</h2><div class="deskgrid">${recent.map(p => `<button data-act="deskPick" data-pid="${p.id}"><b>${hubDot(p.code)}${esc(p.code)}</b><small>${esc([p.age && p.age + " yrs", p.dx].filter(Boolean).join(" · ")) || "&nbsp;"}</small></button>`).join("")}</div>` : ""}
-    <p class="note">${linked ? "This device is linked, so new patients appear here as soon as they are assessed." : "This device isn't linked yet. On the camp home, tap Link phones once so patients arrive here by themselves."} Type the colour and number, like RED12, or just 12 if only one phone has that number. Each phone's colour shows beside its patients.</p>
+    <h2 class="sect">Waiting to be explained · ${wait.length}</h2>
+    ${wait.length ? `<div class="deskgrid">${wait.map(card).join("")}</div>` : `<p class="note">${ps.length ? "Everyone so far has been explained." : "Patients appear here as soon as a phone saves a result."}</p>`}
+    ${done.length ? `<details class="deskdone"><summary>Explained · ${done.length}</summary><div class="deskgrid">${done.map(card).join("")}</div></details>` : ""}
+    <label class="filebtn">${CAMP_FILE_IC}<span>Upload results files from phones</span><input type="file" class="campfiles" multiple accept=".json,application/json,text/plain"></label>
+    <button class="wide" data-act="campZip">${CAMP_ZIP_IC} Finish camp: download everything (ZIP)</button>
+    <p class="note">Type the colour and number, like RED12, or just 12 if only one phone has that number. A patient moves to Explained once their consultation room is opened.</p>
   </div>`;
   const i = $("#deskq"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus();
 };
@@ -4936,9 +4986,10 @@ async function joinGot(data) {
   let c = curCamp();
   if (!campOn() || !c) { // Not in the camp yet: create it from the laptop's code.
     const salt = b64(crypto.getRandomValues(new Uint8Array(16))), cd = data.camp || {};
-    c = { id: uid(), name: String(cd.name || "Camp").slice(0, 60), type: CAMP_TYPES.includes(cd.type) ? cd.type : CAMP_TYPES[0], date: okDate(cd.date) ? cd.date : today(), prefix: String(data.prefix || "CAMP").replace(/[^\w-]/g, "").slice(0, 14) || "CAMP", next: 1, salt, ver: await campHash(campPin, salt) };
+    c = { id: uid(), name: String(cd.name || "Camp").slice(0, 60), type: CAMP_TYPES.includes(cd.type) ? cd.type : CAMP_TYPES[0], date: okDate(cd.date) ? cd.date : today(), prefix: String(data.prefix || "CAMP").replace(/[^\w-]/g, "").slice(0, 14) || "CAMP", next: 1, salt, ver: await campHash(campPin, salt), role: "assess" };
     campList().push(c); db.settings.camp = c.id; save();
   } else if (data.prefix && !db.patients.some(p => p.camp === c.id)) { c.prefix = String(data.prefix).replace(/[^\w-]/g, "").slice(0, 14) || c.prefix; save(); }
+  if (c.role !== "assess") { c.role = "assess"; save(); }
   joinSt = { stage: "wait" }; go("campJoin");
   const pc = new RTCPeerConnection(linkCfg), l = { role: "send", pc, dc: null, hub: true }; links.push(l);
   pc.ondatachannel = e => { l.dc = e.channel; linkWire(l); if (l.dc.readyState === "open") l.dc.onopen(); };
@@ -4969,6 +5020,15 @@ Object.assign(CAMP_ACT, {
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "jpin") { e.preventDefault(); CAMP_ACT.joinPin(); } });
 
+/* Phones this laptop has seen today, connected or not, so the team can see at a glance who is still sending. */
+const hubSeen = new Map();
+function hubBarHTML() {
+  const live = hubLinks().filter(l => l.role === "recv"); for (const l of live) hubSeen.set(l.letter, l);
+  const all = [...hubSeen.entries()], on = all.filter(([, l]) => l.dc?.readyState === "open");
+  return `<div class="hubbar ${on.length ? "on" : ""}"><span class="grow"><b>${on.length} phone${on.length === 1 ? "" : "s"} connected</b>${all.length ? `<span class="hubchips">${all.map(([k, l]) => `<span class="${l.dc?.readyState === "open" ? "" : "off"}">${hubDot(k)}${esc(k)}${l.got ? ` · ${l.got}` : ""}${l.dc?.readyState === "open" ? "" : " · offline"}</span>`).join("")}</span>` : `<small>No phones yet.</small>`}</span>
+    <button class="${on.length ? "ghost" : "primary"} sm" data-act="campHubGo">${on.length ? "+ Phone" : "Connect phones"}</button></div>`;
+}
+
 /* ---------- Results file ----------
    When the phones can't link (no shared Wi-Fi), each phone saves one file with all its camp results, locked with the
    camp PIN. Send it to the laptop any way (WhatsApp, Bluetooth, Nearby Share, USB) and upload it there. Uploading
@@ -4994,6 +5054,59 @@ document.addEventListener("change", async e => {
   if (["camp", "campDesk", "patients"].includes(view.name)) render();
 });
 Object.assign(CAMP_ACT, { campFileSave: () => campFileSave().catch(() => toast("The file couldn't be saved on this phone.")) });
+
+/* ---------- End of camp: everything in one ZIP ----------
+   One PDF report per patient, a summary spreadsheet (CSV), a short summary text, and a camp data file locked with
+   the camp PIN that can be uploaded again later. Built on the device; nothing leaves it. */
+const CAMP_ZIP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:18px;height:18px;vertical-align:-3px"><path d="M4 7h16v13H4zM4 7l2-4h12l2 4M12 11v6M9 14l3 3 3-3"/></svg>';
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipMake(files) { // files: [{ name, data: Uint8Array }], stored without compression (PDFs are already compressed).
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0; const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  for (const f of files) { const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nm); off += 30 + nm.length + f.data.length; }
+  const csize = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: "application/zip" });
+}
+const csvCell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+let zipBusy = false;
+async function campZip() {
+  const c = curCamp(); if (!c || !campPin || zipBusy) return; zipBusy = true;
+  const ps = db.patients.filter(p => p.camp === c.id && db.assessments.some(a => a.pid === p.id)).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+  if (!ps.length) { zipBusy = false; return toast("No results in this camp yet."); }
+  const say = t => { const el = $("#zipmsg"); if (el) el.textContent = t; };
+  openSheet("Finish camp", `<p class="note">Making one ZIP with every report. Keep this screen open.</p><div class="zipbar"><i id="zipfill"></i></div><p class="qrstep" id="zipmsg" aria-live="polite">Starting…</p>`);
+  const enc = new TextEncoder(), files = [], rows = [["Code", "Phone", "Age", "Sex", "Date", "Posture score", "Walking score", "Areas found", "Physio tests flagged", "Explained"]], slug = String(c.name).replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "camp";
+  let failed = 0;
+  try {
+    for (let i = 0; i < ps.length; i++) { const p = ps[i], as = db.assessments.filter(a => a.pid === p.id).sort(byDate);
+      say(`Report ${i + 1} of ${ps.length}: ${p.code}`); const f = $("#zipfill"); if (f) f.style.width = `${Math.round(100 * i / ps.length)}%`;
+      try { const r = await makePdf({ pid: p.id, aids: as.map(a => a.id), title: "Screening Report", asBlob: true }); if (!r) throw 0; files.push({ name: `${slug}/reports/${r.name}`, data: new Uint8Array(await r.blob.arrayBuffer()) }); } catch (e) { failed++; }
+      let found = ""; try { const d = await ccLoad(p); found = [...new Set([...d.probs, ...d.tf].map(x => x.area))].join("; "); } catch (e) {}
+      const post = as.filter(a => a.tid === "posture").at(-1), gait = as.filter(a => a.tid === "gait").at(-1), tests = as.filter(a => a.tid === "camptests").at(-1);
+      rows.push([p.code, String(p.code).split("-")[0], p.age, p.sex, as.at(-1)?.date, post?.values?.score, gait?.values?.score, found, tests ? campTestFlags(tests.values || {}, p).flags.map(x => x.name).join("; ") : "", p.explained ? "Yes" : "No"]);
+      await new Promise(r => setTimeout(r, 0)); }
+    say("Adding the summary and the camp data file…");
+    files.push({ name: `${slug}/camp-summary.csv`, data: enc.encode("﻿" + rows.map(r => r.map(csvCell).join(",")).join("\r\n")) });
+    const phones = [...new Set(ps.map(p => String(p.code).split("-")[0]))], expl = ps.filter(p => p.explained).length;
+    files.push({ name: `${slug}/README.txt`, data: enc.encode([`${c.name}`, `${c.type} · ${fmt(c.date)}`, "", `Patients with results: ${ps.length}`, `Explained in the consultation room: ${expl}`, `Phones: ${phones.join(", ")}`, `Reports in this ZIP: ${ps.length - failed}${failed ? ` (${failed} couldn't be made; open those patients and tap PDF report)` : ""}`, "", "reports/            one PDF screening report per patient", "camp-summary.csv    every patient in one table (opens in Excel or Google Sheets)", "camp-data-locked.json  all camp records, locked with the camp PIN. Upload it in MotionPlus (Consultation desk, Upload results files) to bring the camp back.", "", `Made ${new Date().toLocaleString()} with MotionPlus Pro.`].join("\r\n")) });
+    files.push({ name: `${slug}/camp-data-locked.json`, data: enc.encode(JSON.stringify({ app: "MotionPlus Camp File", v: 1, from: "the camp backup", n: ps.length, data: await campSeal({ app: "MotionPlus Camp Batch", items: ps.map(campBundle) }) })) });
+    const f = $("#zipfill"); if (f) f.style.width = "100%"; say("Saving the ZIP…");
+    const name = `${slug}-${c.date}-camp.zip`, blob = zipMake(files);
+    const ok = await (window.claude?.use ? saveFile(name, blob) : downloadFile(name, blob, "application/zip"));
+    closeSheet(true); if (ok) toast(`Saved ${name}: ${ps.length - failed} reports, summary sheet and camp data.${failed ? ` ${failed} report${failed > 1 ? "s" : ""} couldn't be made.` : ""}`);
+  } catch (e) { console.error(e); say("The ZIP couldn't be made on this device. Try again, or save reports one by one."); }
+  finally { zipBusy = false; }
+}
+Object.assign(CAMP_ACT, { campZip: () => campZip() });
+
+Object.assign(CAMP_ACT, {
+  campRolePick: () => openSheet("What does this device do?", `<p class="note">Each device shows only what it needs, so nobody gets confused.</p>${Object.entries(CAMP_ROLES).map(([k, [n, d]]) => `<button class="hist ${k === campRole() ? "on" : ""}" data-act="campRoleSet" data-r="${k}"><span class="grow"><b>${n}</b><span class="psub">${d}</span></span>${k === campRole() ? `<span class="chip">Now</span>` : ""}</button>`).join("")}`),
+  campRoleSet: d => { const c = curCamp(); if (!c || !CAMP_ROLES[d.r]) return; c.role = d.r; save(); closeSheet(true); toast(`This device is now set to ${CAMP_ROLES[d.r][0].toLowerCase()}.`); go("camp"); },
+});
 
 /* ---------- Camp consultation room ----------
    For people seen at a screening camp: the first time they meet us. The deck is built only from their own posture
@@ -6920,7 +7033,7 @@ async function doRestore() {
   for (const a of A2.out) if (!aIds.has(a.id)) { db.assessments.push(a); na++; }
   for (const r of R2.out) if (!rIds.has(r.id)) db.reports.push(r);
   for (const t of T2.out) if (!tIds.has(t.id)) db.templates.push(t);
-  for (const c of Array.isArray(data.camps) ? data.camps : []) if (c && okId(c.id) && typeof c.salt === "string" && typeof c.ver === "string" && !campList().some(x => x.id === c.id)) campList().push({ id: c.id, name: txt(c.name).slice(0, 60) || "Camp", type: txt(c.type).slice(0, 40), date: okDate(c.date) ? c.date : today(), prefix: txt(c.prefix).replace(/[^\w-]/g, "").slice(0, 10) || "CAMP", next: Math.max(1, Math.floor(numOr(c.next) || 1)), salt: c.salt.slice(0, 64), ver: c.ver.slice(0, 64) });
+  for (const c of Array.isArray(data.camps) ? data.camps : []) if (c && okId(c.id) && typeof c.salt === "string" && typeof c.ver === "string" && !campList().some(x => x.id === c.id)) campList().push({ id: c.id, name: txt(c.name).slice(0, 60) || "Camp", type: txt(c.type).slice(0, 40), date: okDate(c.date) ? c.date : today(), prefix: txt(c.prefix).replace(/[^\w-]/g, "").slice(0, 10) || "CAMP", next: Math.max(1, Math.floor(numOr(c.next) || 1)), salt: c.salt.slice(0, 64), ver: c.ver.slice(0, 64), ...(["explain", "assess", "both"].includes(c.role) ? { role: c.role } : {}) });
   if (S2 && !db.settings.clinic) Object.assign(db.settings, { ...S2, next: Math.max(db.settings.next, S2.next) });
   const skipped = P2.skipped + A2.skipped + R2.skipped + T2.skipped;
   if (save()) { toast(`Imported ${np} patients and ${na} assessments.${skipped ? ` ${skipped} damaged record${skipped > 1 ? "s were" : " was"} left out.` : ""}`); render(); }
@@ -7550,7 +7663,7 @@ async function pnPage(p, list, title, sub, head) {
 }
 
 function pdfSafe(s) { return String(s ?? "").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/₂/g, "2").replace(/✦/g, "").replace(/[^\x00-\xFF–—‘’“”•…]/g, ""); }
-async function makePdf({ pid, aids, report, title }) {
+async function makePdf({ pid, aids, report, title, asBlob }) {
   if (!window.jspdf) await need("jspdf").catch(() => {});
   if (!window.jspdf) { toast("The PDF tool didn't load. Check the internet connection and reopen the app."); return; }
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" }), p = P(pid), s = db.settings;
@@ -7684,7 +7797,9 @@ async function makePdf({ pid, aids, report, title }) {
   // Carry the results inside the PDF so this report can be uploaded again later for comparison (see importReport).
   const { notes, ...pd } = p, payload = { app: "MotionPlus Assess", format: 1, patient: pd, assessments: aids.map(A).filter(Boolean) };
   doc.setProperties({ title: pdfSafe(`${title} ${p.code}`), subject: "MotionPlus Physio clinical report", author: pdfSafe(s.therapist || s.clinic || "MotionPlus Physio"), creator: "MotionPlus Pro", keywords: "MPA1:" + b64(new TextEncoder().encode(JSON.stringify(payload))) });
-  await saveFile(`${p.code}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.pdf`, doc.output("blob"));
+  const pdfName = `${p.code}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.pdf`;
+  if (asBlob) return { name: pdfName, blob: doc.output("blob") };
+  await saveFile(pdfName, doc.output("blob"));
 }
 function pdfChart(doc, x, y, w, h, s, t, C) {
   const [lo, hi] = chartRange(s, t);

@@ -1000,7 +1000,7 @@ async function doRestore() {
   for (const a of A2.out) if (!aIds.has(a.id)) { db.assessments.push(a); na++; }
   for (const r of R2.out) if (!rIds.has(r.id)) db.reports.push(r);
   for (const t of T2.out) if (!tIds.has(t.id)) db.templates.push(t);
-  for (const c of Array.isArray(data.camps) ? data.camps : []) if (c && okId(c.id) && typeof c.salt === "string" && typeof c.ver === "string" && !campList().some(x => x.id === c.id)) campList().push({ id: c.id, name: txt(c.name).slice(0, 60) || "Camp", type: txt(c.type).slice(0, 40), date: okDate(c.date) ? c.date : today(), prefix: txt(c.prefix).replace(/[^\w-]/g, "").slice(0, 10) || "CAMP", next: Math.max(1, Math.floor(numOr(c.next) || 1)), salt: c.salt.slice(0, 64), ver: c.ver.slice(0, 64) });
+  for (const c of Array.isArray(data.camps) ? data.camps : []) if (c && okId(c.id) && typeof c.salt === "string" && typeof c.ver === "string" && !campList().some(x => x.id === c.id)) campList().push({ id: c.id, name: txt(c.name).slice(0, 60) || "Camp", type: txt(c.type).slice(0, 40), date: okDate(c.date) ? c.date : today(), prefix: txt(c.prefix).replace(/[^\w-]/g, "").slice(0, 10) || "CAMP", next: Math.max(1, Math.floor(numOr(c.next) || 1)), salt: c.salt.slice(0, 64), ver: c.ver.slice(0, 64), ...(["explain", "assess", "both"].includes(c.role) ? { role: c.role } : {}) });
   if (S2 && !db.settings.clinic) Object.assign(db.settings, { ...S2, next: Math.max(db.settings.next, S2.next) });
   const skipped = P2.skipped + A2.skipped + R2.skipped + T2.skipped;
   if (save()) { toast(`Imported ${np} patients and ${na} assessments.${skipped ? ` ${skipped} damaged record${skipped > 1 ? "s were" : " was"} left out.` : ""}`); render(); }
@@ -1017,7 +1017,7 @@ function setLogo(file) {
 /*SCAN*/
 /*ANALYTICS*/
 function pdfSafe(s) { return String(s ?? "").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/₂/g, "2").replace(/✦/g, "").replace(/[^\x00-\xFF–—‘’“”•…]/g, ""); }
-async function makePdf({ pid, aids, report, title }) {
+async function makePdf({ pid, aids, report, title, asBlob }) {
   if (!window.jspdf) await need("jspdf").catch(() => {});
   if (!window.jspdf) { toast("The PDF tool didn't load. Check the internet connection and reopen the app."); return; }
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" }), p = P(pid), s = db.settings;
@@ -1151,7 +1151,9 @@ async function makePdf({ pid, aids, report, title }) {
   // Carry the results inside the PDF so this report can be uploaded again later for comparison (see importReport).
   const { notes, ...pd } = p, payload = { app: "MotionPlus Assess", format: 1, patient: pd, assessments: aids.map(A).filter(Boolean) };
   doc.setProperties({ title: pdfSafe(`${title} ${p.code}`), subject: "MotionPlus Physio clinical report", author: pdfSafe(s.therapist || s.clinic || "MotionPlus Physio"), creator: "MotionPlus Pro", keywords: "MPA1:" + b64(new TextEncoder().encode(JSON.stringify(payload))) });
-  await saveFile(`${p.code}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.pdf`, doc.output("blob"));
+  const pdfName = `${p.code}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.pdf`;
+  if (asBlob) return { name: pdfName, blob: doc.output("blob") };
+  await saveFile(pdfName, doc.output("blob"));
 }
 function pdfChart(doc, x, y, w, h, s, t, C) {
   const [lo, hi] = chartRange(s, t);

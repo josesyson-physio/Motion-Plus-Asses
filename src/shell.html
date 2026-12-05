@@ -1316,6 +1316,21 @@ body.consult .app{max-width:none;padding:0;animation:none!important;transform:no
 .app:has(.hubgrid){max-width:1300px}
 .hubdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent);vertical-align:-1px;margin-right:6px}
 .hubphones div .hubdot{grid-row:1/3}
+body.campexplain #tabs [data-tab="tools"]{display:none!important}
+.savefile{display:flex;align-items:center;justify-content:center;gap:8px}.savefile svg{width:18px;height:18px;flex:none}
+.rolebtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;border-radius:14px;background:var(--sunk);border:1px dashed var(--line)}.rolebtn small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.linkbar.desk.big{padding:18px;border-color:var(--accent)}.linkbar.desk.big b{font-size:20px}
+.bigadd{padding:18px!important;display:flex;flex-direction:column;align-items:center;gap:2px}.bigadd b{font-size:19px}
+.hubbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.hubbar.on{border-color:#1f6b46;background:color-mix(in srgb,#2fbf7f 10%,var(--surface))}
+.hubbar b{display:block}.hubchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hubchips span{font:600 12px var(--mono);padding:4px 9px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}.hubchips span.off{opacity:.55}
+.deskstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.deskstats div{padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.deskstats b{display:block;font:800 26px var(--display)}.deskstats small{color:var(--muted)}
+.deskgrid button.seen{opacity:.7}.deskgrid button em{font-style:normal;font-size:11px;color:#2fbf7f}
+.deskdone summary{cursor:pointer;font-weight:700;padding:8px 0}
+.warnbar{border-color:#8a5a00!important;background:color-mix(in srgb,#ffb21f 10%,var(--surface))!important}
+.zipbar{height:10px;border-radius:6px;background:var(--sunk);overflow:hidden}.zipbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .campup{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:18px;min-height:92px}
 .campup span{display:grid;gap:4px}.campup small{color:var(--muted);font-weight:400}
 /* ---------- Camp consultation room: bright ivory stage, black-glass instrument panels, sized for a projector ---------- */
